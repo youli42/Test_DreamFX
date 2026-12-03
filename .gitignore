@@ -59,9 +59,6 @@
 # readme
 !/[Rr][Ee][Aa][Dd][Mm][Ee].[Mm][Dd]
 
-# 项目文档
-!/docs/**/*
-
 # 开源协议
 !/LICENSE
 
@@ -85,6 +82,15 @@ DFX/DreamFX.code-workspace
 /Content/Samples/Niagara/*.uasset
 /Content/Boids/Niagara/
 /Content/Boids/Material/
+# 扫描特效的 DreamShader 构建产物（源文件在 DShader/Scan）
+/Content/Scan/Material/M_Scan_*.uasset
+/Content/Scan/Material/MF/MF_Scan_*.uasset
+/Content/Scan/Material/MI/MI_Scan_*.uasset
+/Content/Base/Material/MF/MF_Data_DepthTest.uasset
+/Content/Base/Material/MF/MF_PP_GetGridWorldPosition.uasset
+/Content/Base/Material/MF/MF_PP_NormalConvolutionKernel.uasset
+/Content/Base/Material/MF/MF_PP_NormalFresnel.uasset
+/Content/Base/Material/MF/MF_PP_StencilConvolutionKernel.uasset
 # TOD 昼夜系统:DFX/TOD/Niagara 文本构建产物,可随时重建,不入库
 /Content/TOD/Niagara/
 # 旧的反编译镜像构建位置（已被原位构建取代，残留不入库）

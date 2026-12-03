@@ -1,0 +1,46 @@
+// The default radius and time read the same collection as the sprite and post process materials.
+// Decompiled by DreamShader from /Game/Scan/Material/MF/MF_Scan_RingMask.MF_Scan_RingMask
+
+/// @name /Game/Scan/Material/MF/MF_Scan_RingMask
+export void MF_Scan_RingMask(float3 WorldPosition = UE.WorldPosition().XYZ, float3 Origin = float3(0.0, 0.0, 0.0), float Radius = UE.CollectionParameter(Collection = "/Game/Scan/Material/MPC/MPC_Scan", ParameterName = "Range"), float RadiusOffset = 0.0, float Thickness = 1.0, float ThicknessMultiply = 1.0, float NormalizeTime = UE.CollectionParameter(Collection = "/Game/Scan/Material/MPC/MPC_Scan", ParameterName = "NormalizedTime"), out float RingMask, out float OuterMask, out float InnerMask)
+{
+    #pragma region 厚度
+    float BandWidth = Thickness * ThicknessMultiply;
+    #pragma endregion
+
+    #pragma region 半径范围
+    float SweepRadius = Radius * NormalizeTime;
+    #pragma endregion
+
+    #pragma region 扫描开始点
+    float DistanceFromOrigin = distance(WorldPosition, Origin);
+    #pragma endregion
+
+    float DistanceIntoBand = DistanceFromOrigin - (RadiusOffset + (SweepRadius - BandWidth));
+    float OuterRamp = saturate((DistanceIntoBand - BandWidth) / BandWidth);
+    float InnerRamp = saturate(DistanceIntoBand / BandWidth);
+
+    RingMask = InnerRamp * UE.OneMinus(Input = OuterRamp);
+    OuterMask = OuterRamp;
+    InnerMask = UE.OneMinus(Input = InnerRamp);
+}
+
+#pragma layout(Node, Var = WorldPosition, X = -400, Y = 112)
+#pragma layout(Node, Var = Origin, X = -405, Y = 223)
+#pragma layout(Node, Var = Radius, X = -600, Y = 468)
+#pragma layout(Node, Var = RadiusOffset, X = -384, Y = 320)
+#pragma layout(Node, Var = Thickness, X = -531, Y = 769)
+#pragma layout(Node, Var = ThicknessMultiply, X = -584, Y = 848)
+#pragma layout(Node, Var = NormalizeTime, X = -651, Y = 584)
+#pragma layout(Node, Var = BandWidth, X = -273, Y = 769)
+#pragma layout(Node, Var = SweepRadius, X = -376, Y = 468)
+#pragma layout(Node, Var = DistanceFromOrigin, X = -151, Y = 112)
+#pragma layout(Node, Var = DistanceIntoBand, X = -5, Y = 111)
+#pragma layout(Node, Var = OuterRamp, X = 339, Y = 321)
+#pragma layout(Node, Var = InnerRamp, X = 334, Y = 111)
+#pragma layout(Node, Var = RingMask, X = 773, Y = 288)
+#pragma layout(Node, Var = OuterMask, X = 773, Y = 480)
+#pragma layout(Node, Var = InnerMask, X = 768, Y = 112)
+#pragma layout(Comment, Name = "基本逻辑：输出圆环和内外遮罩", X = -843, Y = -448, W = 1856, H = 448)
+#pragma layout(Comment, Name = "遮罩部分是白色", X = 773, Y = 190, W = 192, H = 32)
+#pragma layout(Comment, Name = "为圆环遮罩提供更多可调输入", X = -752, Y = 0, W = 1776, H = 32, Color = "0.626577 1.0 0.0 1.0")

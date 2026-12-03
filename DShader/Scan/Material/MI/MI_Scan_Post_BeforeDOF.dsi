@@ -1,0 +1,6 @@
+/// @name /Game/Scan/Material/MI/MI_Scan_Post_BeforeDOF
+#pragma instance(Parent = "/Game/Scan/Material/M_Scan_Post", BlendableLocation = SceneColorBeforeDOF)
+
+uniform float4 Base_Color = float4(0.520834, 0.557728, 0.78125, 1.0);
+uniform float4 FresnelColor = float4(0.053196, 0.075996, 0.192708, 1.0);
+uniform float4 TransitionColor = float4(0.071777, 0.155518, 0.328125, 1.0);

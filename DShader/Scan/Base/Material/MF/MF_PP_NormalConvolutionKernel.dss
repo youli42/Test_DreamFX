@@ -1,0 +1,24 @@
+// Decompiled by DreamShader from /Game/Base/Material/MF/MF_PP_NormalConvolutionKernel.MF_PP_NormalConvolutionKernel
+
+/// @name /Game/Base/Material/MF/MF_PP_NormalConvolutionKernel
+/// @pin Result Outline
+export float MF_PP_NormalConvolutionKernel(float OutlineSize = 2.0, float Falloff = 1.0)
+{
+    float2 Multiply = UE.SceneTexelSize() * OutlineSize;
+    float ScreenPosition_ViewportUV = UE.ScreenPosition().ViewportUV;
+    float4 Add = UE.SceneTexture(Coordinates = ScreenPosition_ViewportUV + Multiply * float2(1.0, 0.0), SceneTextureId = WorldNormal).Color + UE.SceneTexture(Coordinates = ScreenPosition_ViewportUV + Multiply * float2(-1.0, 0.0), SceneTextureId = WorldNormal).Color;
+    float4 Add_2 = UE.SceneTexture(Coordinates = ScreenPosition_ViewportUV + Multiply * float2(0.0, 1.0), SceneTextureId = WorldNormal).Color + UE.SceneTexture(Coordinates = ScreenPosition_ViewportUV + Multiply * float2(0.0, -1.0), SceneTextureId = WorldNormal).Color;
+    float Dot = dot(UE.SceneTexture(Coordinates = ScreenPosition_ViewportUV, SceneTextureId = WorldNormal).Color, UE.Divide(A = Add_2 + Add, B = 4.0));
+
+    return UE.OneMinus(Input = pow(saturate(Dot), Falloff));
+}
+
+#pragma layout(Node, Var = OutlineSize, X = -973, Y = 361)
+#pragma layout(Node, Var = Falloff, X = 173, Y = 501)
+#pragma layout(Node, Var = Multiply, X = -720, Y = 304)
+#pragma layout(Node, Var = ScreenPosition_ViewportUV, X = -616, Y = 248)
+#pragma layout(Node, Var = Add, X = -80, Y = 640)
+#pragma layout(Node, Var = Add_2, X = -80, Y = 448)
+#pragma layout(Node, Var = Dot, X = 128, Y = 272)
+#pragma layout(Node, Var = Outline, X = 512, Y = 336)
+#pragma layout(Comment, Name = "模板卷积核：基于法线的描边", X = -288, Y = 176, W = 352, H = 30)

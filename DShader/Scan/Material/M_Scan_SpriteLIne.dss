@@ -1,0 +1,222 @@
+// The line sprite repeats short dashes along U. Niagara supplies the distance from the scan center.
+// Decompiled by DreamShader from /Game/Scan/Material/M_Scan_SpriteLIne.M_Scan_SpriteLIne
+
+#pragma material(bDisableDepthTest = true, BlendMode = Translucent, bUsedWithNiagaraSprites = true, ShadingModel = Unlit, TwoSided = true, Backend = Graph)
+
+/// @asset /Game/Base/Material/MF/MF_Data_DepthTest
+/// @param bVisible 是否可见（布尔值）
+extern void MF_Data_DepthTest(float3 WorldPosition = float3(0.0, 0.0, 0.0), out float bVisible, out float DistanceToOcclusion);
+
+/// @asset /Game/Scan/Material/MF/MF_Scan_GetCharacterStencilIndex
+/// @pin Result Index
+extern float MF_Scan_GetCharacterStencilIndex();
+
+/// @asset /Game/Scan/Material/MF/MF_Scan_GetGridWorldPosition
+extern void MF_Scan_GetGridWorldPosition(float3 Offset = float3(0.0, 0.0, 0.0), float3 WorldPosition = float3(0.0, 0.0, 0.0), float GridSize = 500.0, out float3 GridUnitPosition, out float3 GridPosition);
+
+/// @asset /Game/Scan/Material/MF/MF_Scan_GetStencilAtIndex
+/// @param bInvert True：目标部分为0；False：模板部分为1
+/// @pin Result Mask
+extern float MF_Scan_GetStencilAtIndex(float Index, float2 UVs = float2(0.0, 0.0), bool bInvert = 0.0);
+
+/// @asset /Game/Scan/Material/MF/MF_Scan_RadialDistance
+/// @param OuterDistortion 外部遮罩输出颜色
+/// @param InnerDistortion 内部遮罩输出颜色
+/// @param DistortionFallOff 内部遮罩输出颜色
+extern void MF_Scan_RadialDistance(float2 UVs = float2(0.0, 0.0), float CellSize = 20.0, float Radius = 1.0, float Thickness = 0.2, float NormalizedTime = 0.5, float OuterDistortion = 0.5, float InnerDistortion = 10.0, float DistortionFallOff = 1.0, out float2 UVOffset, out float2 DistortedUVs, out float OuterMask, out float InnerMask);
+
+/// @asset /Game/Scan/Material/MF/MF_Scan_RingMask
+extern void MF_Scan_RingMask(float3 WorldPosition = float3(0.0, 0.0, 0.0), float3 Origin = float3(0.0, 0.0, 0.0), float Radius = 25.0, float RadiusOffset = 0.0, float Thickness = 1.0, float ThicknessMultiply = 1.0, float NormalizeTime = 0.0, out float RingMask, out float OuterMask, out float InnerMask);
+
+/// @group Pulse
+/// @sort 32
+uniform float PulseFalloff = 4.0;
+
+/// @group Pulse
+/// @sort 32
+uniform float Pulse_Speed = 0.4;
+
+/// @group Pulse
+/// @sort 32
+uniform float PulseThickness = 800.0;
+
+/// 最远扩展的距离
+/// @group Pulse
+/// @sort 32
+uniform float PulseRadius = 1900.0;
+
+/// @group Outline
+/// @sort 32
+uniform float Boost_Fade = 0.975;
+
+/// @group Outline
+/// @sort 32
+uniform float Boost_FallOff = 4.0;
+
+/// 应当大于TransitionThickness
+/// @group StartBoostMask
+/// @sort 32
+uniform float BoostMask_Thickness = 500.0;
+
+/// 最远扩展的距离
+/// @group StartBoostMask
+/// @sort 32
+uniform float BoostMask_Radius = 1900.0;
+
+/// @group Visible
+/// @sort 32
+uniform float VisibleBoostAmount = 5.0;
+
+/// @group Visible
+/// @sort 32
+uniform float DisVisibleBoostAmount = 3.0;
+
+/// @group SeeThrough
+/// @sort 32
+uniform float3 Color = float3(0.05421739, 0.07097923, 0.088541664);
+
+/// @sort 32
+uniform float SeeThrough_Dots = 8.0;
+
+/// @group Distortion
+/// @sort 32
+uniform float Distortion_DistortionFallOff = 1.0;
+
+/// @group Distortion
+/// @sort 32
+uniform float Distortion_InnierDistortion = 2.0;
+
+/// @group Distortion
+/// @sort 32
+uniform float Distortion_OuterDistortion = 0.25;
+
+/// @group Distortion
+/// @sort 32
+uniform float Distortion_Thickness = 0.4;
+
+/// @group Distortion
+/// @sort 32
+uniform float Distortion_CellSize = 25.0;
+
+/// @name /Game/Scan/Material/M_Scan_SpriteLIne
+export void M_Scan_SpriteLIne(inout material m)
+{
+    #pragma region 为被遮挡的像素提供遮罩（被遮挡0）
+    float Visible;
+    float DistanceToOcclusion;
+    MF_Data_DepthTest(bVisible = Visible, DistanceToOcclusion = DistanceToOcclusion);
+    #pragma endregion
+
+    #pragma region date - 脉冲遮罩，从后期处理中来，获取随时间的脉冲效果
+
+    #pragma region 让脉冲从无开始
+    float Multiply = UE.Multiply(A = PulseThickness, B = -1.0);
+    float Add = PulseRadius + PulseThickness;
+    #pragma endregion
+
+    float3 GridUnitPosition;
+    float3 GridPosition;
+    MF_Scan_GetGridWorldPosition(GridSize = UE.CollectionParameter(Collection = "/Game/Scan/Material/MPC/MPC_Scan", ParameterName = "GridCeilSize"), GridUnitPosition = GridUnitPosition, GridPosition = GridPosition);
+    float RingMask;
+    float OuterMask;
+    float InnerMask;
+    MF_Scan_RingMask(GridUnitPosition, UE.CollectionParameter(Collection = "/Game/Scan/Material/MPC/MPC_Scan", ParameterName = "Location"), Add, Multiply, PulseThickness, NormalizeTime = frac(UE.Time() * Pulse_Speed), RingMask = RingMask, OuterMask = OuterMask, InnerMask = InnerMask);
+    float Pulse = pow(RingMask, PulseFalloff);
+    #pragma endregion
+
+    #pragma region 提供一个遮罩，允许获取比场景逐渐显示部分大一点的范围，以为内部效果呈现出现时增强的效果
+    float Pow = pow(UE.CollectionParameter(Collection = "/Game/Scan/Material/MPC/MPC_Scan", ParameterName = "NormalizedTime"), Boost_FallOff);
+    float3 GridUnitPosition_2;
+    float3 GridPosition_2;
+    MF_Scan_GetGridWorldPosition(GridSize = UE.CollectionParameter(Collection = "/Game/Scan/Material/MPC/MPC_Scan", ParameterName = "GridCeilSize"), GridUnitPosition = GridUnitPosition_2, GridPosition = GridPosition_2);
+    float RingMask_2;
+    float OuterMask_2;
+    float InnerMask_2;
+    MF_Scan_RingMask(GridUnitPosition_2, UE.CameraPositionWS(), BoostMask_Radius, Thickness = BoostMask_Thickness, NormalizeTime = UE.CollectionParameter(Collection = "/Game/Scan/Material/MPC/MPC_Scan", ParameterName = "NormalizedTime"), RingMask = RingMask_2, OuterMask = OuterMask_2, InnerMask = InnerMask_2);
+    float ExpandingBoostMask = lerp(RingMask_2, RingMask_2 * UE.OneMinus(Input = Pow), Boost_Fade);
+    #pragma endregion
+
+    #pragma region ParticleColor
+    float3 ParticleColor = UE.ParticleColor().RGB;
+    float ParticleColor_A = UE.ParticleColor().A;
+    #pragma endregion
+
+    #pragma region 自发光 - 使用粒子颜色（通过脉冲和径向扩展增强）
+    float3 Add_2 = ParticleColor + ParticleColor * (VisibleBoostAmount * (ExpandingBoostMask + Pulse));
+    #pragma endregion
+
+    #pragma region 被遮挡时颜色
+    float3 Add_3 = Color + Color * (DisVisibleBoostAmount * (ExpandingBoostMask + Pulse));
+    #pragma endregion
+
+    #pragma region 渐变遮罩
+    float VerticalBilinearMask = UE.OneMinus(Input = UE.Multiply(A = abs(UE.Subtract(A = UE.TextureCoordinate(), B = 0.5)), B = 2.0)).y;
+    float Multiply_2 = UE.OneMinus(Input = UE.DynamicParameter(ParamNames = "(\"NormalizedDistance\",\"Param2\",\"Param3\",\"Param4\")").R) * SeeThrough_Dots;
+    float DottedLineMask = UE.OneMinus(Input = UE.Multiply(A = abs(UE.Subtract(A = frac(UE.TextureCoordinate().x * Multiply_2), B = 0.5)), B = 2.0));
+    #pragma endregion
+
+    #pragma region 提供一个角色黑，其他地方白的遮罩
+    float CharacterMask = MF_Scan_GetStencilAtIndex(MF_Scan_GetCharacterStencilIndex(), bInvert = UE.StaticBool(Value = true));
+    #pragma endregion
+
+    #pragma region 若位于表面后方，则线条更粗、更柔和;随距离衰减，并通过脉冲值增强。
+    float DynamicParameter_R = UE.DynamicParameter(ParamNames = "(\"NormalizedDistance\",\"Param2\",\"Param3\",\"Param4\")").R;
+    float Multiply_3 = UE.SmoothStep(Min = 0.49, Max = 0.51, Value = DottedLineMask) * lerp(UE.SmoothStep(Min = 0.6, Max = 1.0, Value = VerticalBilinearMask), VerticalBilinearMask, DynamicParameter_R);
+    float Multiply_4 = max(Multiply_3, UE.OneMinus(Input = DynamicParameter_R)) * CharacterMask;
+    #pragma endregion
+
+    #pragma region Thinner Line if visible
+    float Lerp = lerp(Multiply_4, UE.SmoothStep(Min = 0.7, Max = 0.8, Value = VerticalBilinearMask), Visible);
+    #pragma endregion
+
+    #pragma region 像素化扩散 - 内部遮罩：让粒子只显示在遮罩内部
+    float2 Distortion_InnerMask;
+    float2 DistortedUVs;
+    float OuterMask_3;
+    float InnerMask_3;
+    MF_Scan_RadialDistance(UE.TextureCoordinate(), Distortion_CellSize, Thickness = Distortion_Thickness, NormalizedTime = UE.CurveAtlasRowParameter(InputTime = UE.CollectionParameter(Collection = "/Game/Scan/Material/MPC/MPC_Scan", ParameterName = "NormalizedTime"), Curve = "/Game/Scan/Material/Curve/Curve_Scan_Speed", Atlas = "/Game/Scan/Material/Curve/CurveAtias_Scan_Base", ParameterName = "SpeedReset", Group = "Curve").R, OuterDistortion = Distortion_OuterDistortion, InnerDistortion = Distortion_InnierDistortion, DistortionFallOff = Distortion_DistortionFallOff, UVOffset = Distortion_InnerMask, DistortedUVs = DistortedUVs, OuterMask = OuterMask_3, InnerMask = InnerMask_3);
+    #pragma endregion
+
+    m.EmissiveColor = lerp(Add_3, Add_2, Visible) * UE.EyeAdaptationInverse();
+    m.Opacity = InnerMask_3 * (ParticleColor_A * Lerp);
+}
+
+#pragma layout(Node, Var = PulseFalloff, X = -1072, Y = 1408)
+#pragma layout(Node, Var = Pulse_Speed, X = -1440, Y = 1600)
+#pragma layout(Node, Var = PulseThickness, X = -1904, Y = 1568)
+#pragma layout(Node, Var = Multiply, X = -1680, Y = 1552)
+#pragma layout(Node, Var = PulseRadius, X = -1840, Y = 1424)
+#pragma layout(Node, Var = Add, X = -1584, Y = 1440)
+#pragma layout(Node, Var = Pulse, X = -1024, Y = 1280)
+#pragma layout(Node, Var = Boost_Fade, X = -1040, Y = 2288)
+#pragma layout(Node, Var = Boost_FallOff, X = -1424, Y = 2400)
+#pragma layout(Node, Var = Pow, X = -1296, Y = 2304)
+#pragma layout(Node, Var = BoostMask_Thickness, X = -1760, Y = 2320)
+#pragma layout(Node, Var = BoostMask_Radius, X = -1760, Y = 2208)
+#pragma layout(Node, Var = ExpandingBoostMask, X = -896, Y = 2128)
+#pragma layout(Node, Var = VisibleBoostAmount, X = -639, Y = -347)
+#pragma layout(Node, Var = ParticleColor, X = -2368, Y = 1104)
+#pragma layout(Node, Var = Add_2, X = -158, Y = -414)
+#pragma layout(Node, Var = DisVisibleBoostAmount, X = -720, Y = -752)
+#pragma layout(Node, Var = Color, X = -654, Y = -942)
+#pragma layout(Node, Var = Add_3, X = -206, Y = -926)
+#pragma layout(Node, Var = VerticalBilinearMask, X = 776, Y = 706)
+#pragma layout(Node, Var = CharacterMask, X = -1630, Y = -238)
+#pragma layout(Node, Var = DynamicParameter_R, X = -824, Y = 322)
+#pragma layout(Node, Var = SeeThrough_Dots, X = -293, Y = 1040)
+#pragma layout(Node, Var = Multiply_2, X = -133, Y = 944)
+#pragma layout(Node, Var = DottedLineMask, X = 652, Y = 822)
+#pragma layout(Node, Var = Multiply_3, X = -366, Y = 17)
+#pragma layout(Node, Var = Multiply_4, X = -85, Y = 17)
+#pragma layout(Node, Var = Lerp, X = 325, Y = 50)
+#pragma layout(Node, Var = Distortion_DistortionFallOff, X = -1762, Y = 524)
+#pragma layout(Node, Var = Distortion_InnierDistortion, X = -2002, Y = 460)
+#pragma layout(Node, Var = Distortion_OuterDistortion, X = -2002, Y = 364)
+#pragma layout(Node, Var = Distortion_Thickness, X = -1730, Y = 412)
+#pragma layout(Node, Var = Distortion_CellSize, X = -1714, Y = 316)
+#pragma layout(Comment, Name = "半透明且无光照 禁用雾效 默认景深后混合半透明", X = 464, Y = -608, W = 288, H = 48)
+#pragma layout(Comment, Name = "深度遮罩", X = -1952, Y = -672, W = 384, H = 32)
+#pragma layout(Comment, Name = "角色遮罩", X = -1966, Y = -334, W = 288, H = 32)
+#pragma layout(Comment, Name = "像素化扩散 - 内部遮罩", X = -1984, Y = 64, W = 400, H = 48)
+#pragma layout(Comment, Name = "脉冲效果", X = -1968, Y = 1008, W = 384, H = 48)
+#pragma layout(Comment, Name = "开始时增强效果", X = -1968, Y = 1968, W = 256, H = 32)

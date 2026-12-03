@@ -1,0 +1,32 @@
+// Decompiled by DreamShader from /Game/Base/Material/MF/MF_PP_StencilConvolutionKernel.MF_PP_StencilConvolutionKernel
+
+/// @asset /Game/Scan/Material/MF/MF_Scan_GetStencilAtIndex
+/// @param bInvert True：目标部分为0；False：模板部分为1
+/// @pin Result Mask
+extern float MF_Scan_GetStencilAtIndex(float Index, float2 UVs = UE.ScreenPosition().ViewportUV, bool bInvert = 0.0);
+
+/// @name /Game/Base/Material/MF/MF_PP_StencilConvolutionKernel
+/// @pin Index_ID_ Index(ID)
+export void MF_PP_StencilConvolutionKernel(float Index_ID_, float OutlineSize = 2.0, float2 UVs = float2(0.0, 0.0), out float Outline, out float StencilMask)
+{
+    float2 Multiply = UE.SceneTexelSize() * OutlineSize;
+    float Add = MF_Scan_GetStencilAtIndex(Index_ID_, UVs + Multiply * float2(1.0, 0.0)) + MF_Scan_GetStencilAtIndex(Index_ID_, UVs + Multiply * float2(-1.0, 0.0));
+    float Add_2 = MF_Scan_GetStencilAtIndex(Index_ID_, UVs + Multiply * float2(0.0, 1.0)) + MF_Scan_GetStencilAtIndex(Index_ID_, UVs + Multiply * float2(0.0, -1.0));
+    float MF_Scan_GetStencilAtIndex_Result = MF_Scan_GetStencilAtIndex(Index_ID_);
+    float Add_3 = UE.Multiply(A = UE.FunctionOutput(A = MF_Scan_GetStencilAtIndex_Result, OutputName = "StencilMask"), B = -4.0) + (Add_2 + Add);
+
+    Outline = saturate(Add_3);
+    StencilMask = MF_Scan_GetStencilAtIndex_Result;
+}
+
+#pragma layout(Node, Var = Index_ID_, X = -586, Y = 352)
+#pragma layout(Node, Var = OutlineSize, X = -1039, Y = 698)
+#pragma layout(Node, Var = UVs, X = -697, Y = 491)
+#pragma layout(Node, Var = Multiply, X = -778, Y = 617)
+#pragma layout(Node, Var = Add, X = -64, Y = 736)
+#pragma layout(Node, Var = Add_2, X = -64, Y = 461)
+#pragma layout(Node, Var = MF_Scan_GetStencilAtIndex_Result, X = -341, Y = 354)
+#pragma layout(Node, Var = Add_3, X = 320, Y = 432)
+#pragma layout(Node, Var = Outline, X = 528, Y = 400)
+#pragma layout(Node, Var = StencilMask, X = -64, Y = 352)
+#pragma layout(Comment, Name = "模板卷积核：用于简单描边", X = 64, Y = 608, W = 352, H = 30)

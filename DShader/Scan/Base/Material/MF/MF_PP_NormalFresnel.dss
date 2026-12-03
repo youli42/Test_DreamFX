@@ -1,0 +1,27 @@
+// Decompiled by DreamShader from /Game/Base/Material/MF/MF_PP_NormalFresnel.MF_PP_NormalFresnel
+
+/// @name /Game/Base/Material/MF/MF_PP_NormalFresnel
+/// @pin Result Outline
+export float3 MF_PP_NormalFresnel(float Fresnel_Falloff = 1.0, float3 Fresnel_Color = float3(0.0, 0.0, 0.0), float UseFacets = 0.0, float FacetsAmount = 2.0)
+{
+    #pragma region 将法线捕获到特定方向
+    float4 SceneTexture_Color = UE.SceneTexture(SceneTextureId = WorldNormal).Color;
+    float4 Lerp = lerp(SceneTexture_Color, UE.Round(Input = SceneTexture_Color * FacetsAmount) / FacetsAmount, UseFacets);
+    #pragma endregion
+
+    #pragma region 菲涅尔效果
+    float3 Multiply = pow(saturate(UE.OneMinus(Input = dot(Lerp.xyz, UE.CameraVectorWS()))), Fresnel_Falloff) * Fresnel_Color;
+    #pragma endregion
+
+    return Multiply;
+}
+
+#pragma layout(Node, Var = Fresnel_Falloff, X = 36, Y = 452)
+#pragma layout(Node, Var = Fresnel_Color, X = 182, Y = 534)
+#pragma layout(Node, Var = UseFacets, X = -560, Y = 544)
+#pragma layout(Node, Var = FacetsAmount, X = -1114, Y = 530)
+#pragma layout(Node, Var = SceneTexture_Color, X = -1080, Y = 352)
+#pragma layout(Node, Var = Lerp, X = -416, Y = 368)
+#pragma layout(Node, Var = Multiply, X = 461, Y = 370)
+#pragma layout(Node, Var = Outline, X = 640, Y = 336)
+#pragma layout(Comment, Name = "基于后处理法线的全局菲涅尔", X = -240, Y = 224, W = 416, H = 32)

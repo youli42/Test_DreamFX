@@ -1,0 +1,23 @@
+// Decompiled by DreamShader from /Game/Base/Material/MF/MF_PP_GetGridWorldPosition.MF_PP_GetGridWorldPosition
+
+/// @name /Game/Base/Material/MF/MF_PP_GetGridWorldPosition
+/// @param Offset 偏移量在 [0, 1] 网格单元空间内0.5 表示位置相对网格单元格位移半个单位
+export void MF_PP_GetGridWorldPosition(float3 WorldPosition = UE.WorldPosition().XYZ, float3 Offset = float3(0.0, 0.0, 0.0), float GridSize = 100.0, out float3 GridUnitPosition, out float3 GridBilinearGradient, out float3 GridPosition)
+{
+    float3 Add = Offset + WorldPosition / GridSize;
+    float3 FunctionOutput = UE.FunctionOutput(A = Add, OutputName = "GridPosition");
+
+    GridUnitPosition = floor(FunctionOutput) * GridSize;
+    GridBilinearGradient = UE.Multiply(A = abs(UE.Subtract(A = frac(FunctionOutput), B = 0.5)), B = 2.0);
+    GridPosition = Add;
+}
+
+#pragma layout(Node, Var = WorldPosition, X = -336, Y = 448)
+#pragma layout(Node, Var = Offset, X = -184, Y = 352)
+#pragma layout(Node, Var = GridSize, X = -296, Y = 529)
+#pragma layout(Node, Var = Add, X = 45, Y = 352)
+#pragma layout(Node, Var = FunctionOutput, X = 181, Y = 352)
+#pragma layout(Node, Var = GridUnitPosition, X = 667, Y = 468)
+#pragma layout(Node, Var = GridBilinearGradient, X = 992, Y = 352)
+#pragma layout(Node, Var = GridPosition, X = 181, Y = 352)
+#pragma layout(Comment, Name = "为世界叠加一层网格效果", X = -240, Y = 224, W = 416, H = 32)

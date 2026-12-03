@@ -1,0 +1,18 @@
+// Decompiled by DreamShader from /Game/Scan/Material/MF/MF_Scan_GetGridWorldPosition.MF_Scan_GetGridWorldPosition
+
+/// @name /Game/Scan/Material/MF/MF_Scan_GetGridWorldPosition
+export void MF_Scan_GetGridWorldPosition(float3 Offset = float3(0.0, 0.0, 0.0), float3 WorldPosition = UE.WorldPosition().XYZ, float GridSize = 500.0, out float3 GridUnitPosition, out float3 GridPosition)
+{
+    float3 Add = Offset + WorldPosition / GridSize;
+
+    GridUnitPosition = floor(Add) * GridSize;
+    GridPosition = Add;
+}
+
+#pragma layout(Node, Var = Offset, X = -304, Y = 288)
+#pragma layout(Node, Var = WorldPosition, X = -448, Y = 368)
+#pragma layout(Node, Var = GridSize, X = -400, Y = 448)
+#pragma layout(Node, Var = Add, X = -112, Y = 288)
+#pragma layout(Node, Var = GridUnitPosition, X = 192, Y = 368)
+#pragma layout(Node, Var = GridPosition, X = 24, Y = 289)
+#pragma layout(Comment, Name = "获取像素化世界网格", X = -416, Y = 144, W = 400, H = 30)

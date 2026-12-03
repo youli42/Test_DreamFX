@@ -1,0 +1,20 @@
+// Compare a world position against scene depth so the translucent sprites can reveal occluded grid cells.
+// Decompiled by DreamShader from /Game/Base/Material/MF/MF_Data_DepthTest.MF_Data_DepthTest
+
+/// @name /Game/Base/Material/MF/MF_Data_DepthTest
+/// @param bVisible 是否可见（布尔值）
+export void MF_Data_DepthTest(float3 WorldPosition = UE.WorldPosition().XYZ, out float bVisible, out float DistanceToOcclusion)
+{
+    #pragma region 获取摄像机前方向上，
+    float Subtract = UE.SceneDepth() - dot(WorldPosition - UE.CameraPositionWS(), UE.Transform(Input = float3(0.0, 0.0, 1.0), TransformSourceType = View));
+    #pragma endregion
+
+    bVisible = saturate(UE.FunctionOutput(A = Subtract, OutputName = "DistanceToOcclusion"));
+    DistanceToOcclusion = Subtract;
+}
+
+#pragma layout(Node, Var = WorldPosition, X = -495, Y = 432)
+#pragma layout(Node, Var = Subtract, X = -80, Y = 304)
+#pragma layout(Node, Var = bVisible, X = 464, Y = 304)
+#pragma layout(Node, Var = DistanceToOcclusion, X = 96, Y = 272)
+#pragma layout(Comment, Name = "判断这个半透明像素是在不透明网格的前面还是后面", X = 144, Y = 176, W = 400, H = 64)

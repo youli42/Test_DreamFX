@@ -1,0 +1,54 @@
+// Decompiled by DreamShader from /Game/Scan/Material/MF/MF_Scan_RadialDistance.MF_Scan_RadialDistance
+
+/// @asset /Game/Scan/Material/MF/MF_Scan_RingMask
+extern void MF_Scan_RingMask(float3 WorldPosition = float3(0.0, 0.0, 0.0), float3 Origin = float3(0.0, 0.0, 0.0), float Radius = 25.0, float RadiusOffset = 0.0, float Thickness = 1.0, float ThicknessMultiply = 1.0, float NormalizeTime = 0.0, out float RingMask, out float OuterMask, out float InnerMask);
+
+/// @name /Game/Scan/Material/MF/MF_Scan_RadialDistance
+/// @param OuterDistortion 外部遮罩输出颜色
+/// @param InnerDistortion 内部遮罩输出颜色
+/// @param DistortionFallOff 内部遮罩输出颜色
+export void MF_Scan_RadialDistance(float2 UVs = UE.TextureCoordinate(), float CellSize = 20.0, float Radius = 1.0, float Thickness = 0.2, float NormalizedTime = 0.5, float OuterDistortion = 0.5, float InnerDistortion = 10.0, float DistortionFallOff = 1.0, out float2 UVOffset, out float2 DistortedUVs, out float OuterMask, out float InnerMask)
+{
+    #pragma region 让圆环从中心开始，到完全离开屏幕结束
+    float Multiply = UE.Multiply(A = Thickness, B = -2.0, Desc = "让圆环从0开始出现");
+    float Multiply_2 = UE.Multiply(A = Radius + Radius * UE.Multiply(A = Multiply, B = -1.4142, Desc = "根号2"), B = 1.4142, Desc = "根号2，让长度从平行于边转换成斜边");
+    #pragma endregion
+
+    float2 ConstantBiasScale = UE.ConstantBiasScale(Input = UE.Round(Input = UVs * CellSize, Desc = "四舍五入") / CellSize, Bias = -0.5, Scale = 2.0);
+    float RingMask;
+    float OuterMask_2;
+    float InnerMask_2;
+    MF_Scan_RingMask(float3(ConstantBiasScale, 0.0), float3(0.0, 0.0, 0.0), Multiply_2, Multiply, Thickness, NormalizeTime = NormalizedTime, RingMask = RingMask, OuterMask = OuterMask_2, InnerMask = InnerMask_2);
+    float FunctionOutput = UE.FunctionOutput(A = InnerMask_2, OutputName = "InnerMask", SortPriority = 8);
+
+    #pragma region 内外给予不同偏移强度
+    float Lerp = lerp(OuterDistortion, InnerDistortion, FunctionOutput);
+    #pragma endregion
+
+    float2 Multiply_3 = normalize(ConstantBiasScale) * (Lerp * pow(RingMask, DistortionFallOff));
+
+    UVOffset = Multiply_3;
+    DistortedUVs = UVs + Multiply_3;
+    OuterMask = OuterMask_2;
+    InnerMask = InnerMask_2;
+}
+
+#pragma layout(Node, Var = UVs, X = -112, Y = 336)
+#pragma layout(Node, Var = CellSize, X = -122, Y = 464)
+#pragma layout(Node, Var = Radius, X = 98, Y = 722)
+#pragma layout(Node, Var = Thickness, X = -222, Y = 962)
+#pragma layout(Node, Var = NormalizedTime, X = 1120, Y = 976)
+#pragma layout(Node, Var = OuterDistortion, X = 1392, Y = 544)
+#pragma layout(Node, Var = InnerDistortion, X = 1395, Y = 625)
+#pragma layout(Node, Var = DistortionFallOff, X = 1232, Y = 848)
+#pragma layout(Node, Var = Multiply, X = -30, Y = 882)
+#pragma layout(Node, Var = Multiply_2, X = 610, Y = 722)
+#pragma layout(Node, Var = ConstantBiasScale, X = 534, Y = 432)
+#pragma layout(Node, Var = FunctionOutput, X = 1200, Y = 592)
+#pragma layout(Node, Var = Lerp, X = 1635, Y = 593)
+#pragma layout(Node, Var = Multiply_3, X = 1922, Y = 434)
+#pragma layout(Node, Var = UVOffset, X = 2208, Y = 432)
+#pragma layout(Node, Var = DistortedUVs, X = 2205, Y = 315)
+#pragma layout(Node, Var = OuterMask, X = 1200, Y = 512)
+#pragma layout(Node, Var = InnerMask, X = 1200, Y = 592)
+#pragma layout(Comment, Name = "输出偏移后UV", X = -112, Y = 208, W = 1568, H = 32)

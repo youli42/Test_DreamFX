@@ -1,0 +1,511 @@
+// Combines the scan transition, world grid and scene outlines in the existing post process blendable.
+// Decompiled by DreamShader from /Game/Scan/Material/M_Scan_Post.M_Scan_Post
+
+#pragma material(Domain = PostProcess, ShadingModel = Unlit, Backend = Graph)
+
+/// Enter a float 3 vector into the function and retrieve individual channels back through the scalar outputs.
+/// @asset /Engine/Functions/Engine_MaterialFunctions02/Utility/BreakOutFloat3Components
+extern void BreakOutFloat3Components(float3 Float3 = float3(0.0, 0.0, 0.0), out float R, out float G, out float B);
+
+/// Generalized remapping function to explicitly remap an input range to an output range.
+/// @asset /Engine/Functions/Engine_MaterialFunctions03/Math/RemapValueRange
+/// @pin Input_Low Input Low
+/// @pin Input_High Input High
+/// @pin Target_Low Target Low
+/// @pin Target_High Target High
+extern float RemapValueRange(float Input, float Input_Low = 0.0, float Input_High = 1.0, float Target_Low = 0.0, float Target_High = 1.0);
+
+/// @asset /Game/Base/Material/MF/MF_PP_GetGridWorldPosition
+/// @param Offset 偏移量在 [0, 1] 网格单元空间内0.5 表示位置相对网格单元格位移半个单位
+extern void MF_PP_GetGridWorldPosition(float3 WorldPosition = float3(0.0, 0.0, 0.0), float3 Offset = float3(0.0, 0.0, 0.0), float GridSize = 100.0, out float3 GridUnitPosition, out float3 GridBilinearGradient, out float3 GridPosition);
+
+/// @asset /Game/Base/Material/MF/MF_PP_NormalConvolutionKernel
+/// @pin Result Outline
+extern float MF_PP_NormalConvolutionKernel(float OutlineSize = 2.0, float Falloff = 1.0);
+
+/// @asset /Game/Base/Material/MF/MF_PP_NormalFresnel
+/// @pin Result Outline
+extern float3 MF_PP_NormalFresnel(float Fresnel_Falloff = 1.0, float3 Fresnel_Color = float3(0.0, 0.0, 0.0), float UseFacets = 0.0, float FacetsAmount = 2.0);
+
+/// @asset /Game/Base/Material/MF/MF_PP_StencilConvolutionKernel
+/// @pin Index_ID_ Index(ID)
+extern void MF_PP_StencilConvolutionKernel(float Index_ID_, float OutlineSize = 2.0, float2 UVs = float2(0.0, 0.0), out float Outline, out float StencilMask);
+
+/// @asset /Game/Scan/Material/MF/MF_Scan_GetCharacterStencilIndex
+/// @pin Result Index
+extern float MF_Scan_GetCharacterStencilIndex();
+
+/// @asset /Game/Scan/Material/MF/MF_Scan_GetGridWorldPosition
+extern void MF_Scan_GetGridWorldPosition(float3 Offset = float3(0.0, 0.0, 0.0), float3 WorldPosition = float3(0.0, 0.0, 0.0), float GridSize = 500.0, out float3 GridUnitPosition, out float3 GridPosition);
+
+/// @asset /Game/Scan/Material/MF/MF_Scan_GetStencilAtIndex
+/// @param bInvert True：目标部分为0；False：模板部分为1
+/// @pin Result Mask
+extern float MF_Scan_GetStencilAtIndex(float Index, float2 UVs = float2(0.0, 0.0), bool bInvert = 0.0);
+
+/// @asset /Game/Scan/Material/MF/MF_Scan_RadialDistance
+/// @param OuterDistortion 外部遮罩输出颜色
+/// @param InnerDistortion 内部遮罩输出颜色
+/// @param DistortionFallOff 内部遮罩输出颜色
+extern void MF_Scan_RadialDistance(float2 UVs = float2(0.0, 0.0), float CellSize = 20.0, float Radius = 1.0, float Thickness = 0.2, float NormalizedTime = 0.5, float OuterDistortion = 0.5, float InnerDistortion = 10.0, float DistortionFallOff = 1.0, out float2 UVOffset, out float2 DistortedUVs, out float OuterMask, out float InnerMask);
+
+/// @asset /Game/Scan/Material/MF/MF_Scan_RingMask
+extern void MF_Scan_RingMask(float3 WorldPosition = float3(0.0, 0.0, 0.0), float3 Origin = float3(0.0, 0.0, 0.0), float Radius = 25.0, float RadiusOffset = 0.0, float Thickness = 1.0, float ThicknessMultiply = 1.0, float NormalizeTime = 0.0, out float RingMask, out float OuterMask, out float InnerMask);
+
+/// @group Distortion
+/// @sort 32
+uniform float Distortion_DistortionFallOff = 1.0;
+
+/// @group Distortion
+/// @sort 32
+uniform float Distortion_InnierDistortion = 2.0;
+
+/// @group Distortion
+/// @sort 32
+uniform float Distortion_OuterDistortion = 0.25;
+
+/// @group Distortion
+/// @sort 32
+uniform float Distortion_Thickness = 0.4;
+
+/// @group Distortion
+/// @sort 32
+uniform float Distortion_CellSize = 25.0;
+
+/// @group FinalScanResult
+/// @sort 32
+uniform float3 Base_Color = float3(0.666667, 0.713892, 1.0);
+
+/// 去饱和度
+/// @group FinalScanResult
+/// @sort 32
+uniform float Base_Desaturation = 1.0;
+
+/// @group Transition
+/// @sort 32
+uniform float RandomGridSize = 500.0;
+
+/// @group Voxelize
+/// @sort 32
+uniform float Voxelize_Subdivisions = 8.0;
+
+/// @group OverLay
+/// @sort 32
+uniform float4 Overlay_ColorAndOpacity = float4(0.2372585, 0.29360375, 0.437, 0.2);
+
+/// @group OverLay
+/// @sort 32
+/// @static
+uniform bool UseOverlay = false;
+
+/// @group Pulse
+/// @sort 32
+uniform float PulseFalloff = 4.0;
+
+/// @group Pulse
+/// @sort 32
+uniform float Pulse_Speed = 0.4;
+
+/// @group Pulse
+/// @sort 32
+uniform float PulseThickness = 800.0;
+
+/// 最远扩展的距离
+/// @group Pulse
+/// @sort 32
+uniform float PulseRadius = 1900.0;
+
+/// @group Fresnel
+/// @sort 32
+uniform float OutlinePulse = 0.12;
+
+/// @group Outline
+/// @sort 32
+uniform float OutlinePower = 1.0;
+
+/// @name OutlineSize (S)
+/// @group Outline
+/// @sort 32
+uniform float OutlineSize__S_ = 3.0;
+
+/// @group Outline
+/// @sort 32
+uniform float Boost_Fade = 0.975;
+
+/// @group Outline
+/// @sort 32
+uniform float Boost_FallOff = 4.0;
+
+/// 应当大于TransitionThickness
+/// @group StartBoostMask
+/// @sort 32
+uniform float BoostMask_Thickness = 500.0;
+
+/// 最远扩展的距离
+/// @group StartBoostMask
+/// @sort 32
+uniform float BoostMask_Radius = 1900.0;
+
+/// @group Outline
+/// @sort 32
+uniform float3 Outline_HeighColor = float3(0.0, 2.6965342, 4.0);
+
+/// @group Outline
+/// @sort 32
+uniform float3 Outline_Color = float3(0.0, 0.53930646, 0.8);
+
+/// @group Outline
+/// @sort 32
+/// @static
+uniform bool UseOutline = true;
+
+/// @group Fresnel
+/// @sort 32
+uniform float FresnelPulse = 0.08;
+
+/// @group Fresnel
+/// @sort 32
+uniform float FresnelFalloff = 2.0;
+
+/// @group Fresnel
+/// @sort 32
+uniform float3 FresnelHeighColor = float3(0.0, 2.0, 1.9185872);
+
+/// @group Fresnel
+/// @sort 32
+uniform float3 FresnelColor = float3(0.06597222, 0.19791667, 0.19254565);
+
+/// @group Fresnel
+/// @sort 32
+/// @static
+uniform bool UseFresnel = true;
+
+/// @group Grid
+/// @sort 32
+uniform float3 GridColor = float3(0.043402784, 0.1190075, 0.16666667);
+
+/// 细分
+/// @group Grid
+/// @sort 32
+uniform float GridSubdivisions = 5.0;
+
+/// @group Grid
+/// @static
+uniform bool UseGridEffect = true;
+
+/// @group Dots
+/// @sort 32
+uniform float Dot_Pulse = 1.0;
+
+/// @group Dots
+/// @sort 32
+uniform float3 Dots_BoostColor = float3(0.2552083, 0.51041627, 0.765625);
+
+/// @group Dots
+/// @sort 32
+uniform float3 Dots_Color = float3(0.0, 0.05, 0.1);
+
+/// @group Dots
+/// @sort 32
+uniform float Dots_BoostThickness = 0.5;
+
+/// @group Dots
+/// @sort 32
+uniform float Dots_Thickness = 0.2;
+
+/// @group Dots
+/// @sort 32
+/// @static
+uniform bool UseDots = true;
+
+/// 扫描分散的随机程度
+/// @group Transition
+/// @sort 32
+uniform float RandomDegree = 0.05;
+
+/// 扫描边缘的锋利程度
+/// @group Transition
+/// @sort 32
+uniform float TransitionThickness = 300.0;
+
+/// 最远扩展的距离
+/// @group Transition
+/// @sort 32
+uniform float TransitionDistance = 1900.0;
+
+/// 最远位置的扫描的最大透明度
+/// @group Transition
+/// @sort 32
+uniform float MaxTransparency = 0.1;
+
+/// @group Transition
+/// @sort 32
+uniform float3 TransitionColor = float3(0.2721354, 0.40782163, 0.6875);
+
+/// @group OverLay
+/// @sort 32
+/// @static
+uniform bool UseTransition = true;
+
+/// @group Flash
+/// @sort 32
+uniform float4 Flash_Color = float4(0.0, 0.15171738, 0.2, 1.0);
+
+/// @group Flash
+/// @sort 32
+/// @static
+uniform bool UseFlash = true;
+
+/// 使用模板测试
+/// @group Stecil
+/// @sort 32
+/// @static
+uniform bool UseStencilTest = true;
+
+/// @custom
+float2 WorldToUVs(float3 WorldPosition)
+{
+// 执行矩阵乘法，将世界空间位置转换到裁剪空间
+const float4 PixelCoordinate = mul(float4(WorldPosition, 1.0f), LWCToFloat(ResolvedView.WorldToClip));
+// 这是UE4中的旧写法，在引入大世界坐标（Large World Coordinates）并修改API之前使用
+//float4 PixelCoordinate = mul(float4(WorldPosition, 1.0f), View.WorldToClip);
+
+// 透视反投影
+const float2 UVs = ((PixelCoordinate.xy / PixelCoordinate.w) + 1) * 0.5;
+
+// 翻转Y通道
+return float2(UVs.x, 1.0 - UVs.y);
+}
+
+/// @name /Game/Scan/Material/M_Scan_Post
+export void M_Scan_Post(inout material m)
+{
+    #pragma region data - 像素化向外扩散使用的遮罩数据
+    float2 Distortion_UVs;
+    float2 DistortedUVs;
+    float OuterMask;
+    float InnerMask;
+    MF_Scan_RadialDistance(UE.TextureCoordinate(), Distortion_CellSize, Thickness = Distortion_Thickness, NormalizedTime = UE.CurveAtlasRowParameter(InputTime = UE.CollectionParameter(Collection = "/Game/Scan/Material/MPC/MPC_Scan", ParameterName = "NormalizedTime"), Curve = "/Game/Scan/Material/Curve/Curve_Scan_Speed", Atlas = "/Game/Scan/Material/Curve/CurveAtias_Scan_Base", ParameterName = "SpeedReset", Group = "Curve").R, OuterDistortion = Distortion_OuterDistortion, InnerDistortion = Distortion_InnierDistortion, DistortionFallOff = Distortion_DistortionFallOff, UVOffset = Distortion_UVs, DistortedUVs = DistortedUVs, OuterMask = OuterMask, InnerMask = InnerMask);
+    #pragma endregion
+
+    #pragma region data - 使用随机网格噪声调整时间，为扫描扩展的范围提供随机性
+    float ExpandAlpha = UE.CurveAtlasRowParameter(InputTime = UE.CollectionParameter(Collection = "/Game/Scan/Material/MPC/MPC_Scan", ParameterName = "NormalizedTime"), Curve = "/Game/Scan/Material/Curve/Curve_Scan_Speed", Atlas = "/Game/Scan/Material/Curve/CurveAtias_Scan_Base", ParameterName = "SpeedReset", Group = "Curve").G;
+
+    #pragma region data - 随机单元格 3D 噪声，用于随机化扩展扫描效果
+    float3 GridUnitPosition;
+    float3 GridPosition;
+    MF_Scan_GetGridWorldPosition(GridSize = RandomGridSize, GridUnitPosition = GridUnitPosition, GridPosition = GridPosition);
+    float Mask = UE.VectorNoise(Position = GridUnitPosition, Quality = 4).x;
+    #pragma endregion
+
+    float If = UE.If(A = ExpandAlpha, B = 0.5, AGreaterThanB = UE.OneMinus(Input = UE.Multiply(A = UE.OneMinus(Input = ExpandAlpha), B = 2.0) * UE.OneMinus(Input = Mask)), ALessThanB = Mask * UE.Multiply(A = ExpandAlpha, B = 2.0));
+    float ExpandAlphaRandmoized = saturate(If);
+    #pragma endregion
+
+    #pragma region 纹理降分辨率效果
+    float Divide = UE.CollectionParameter(Collection = "/Game/Scan/Material/MPC/MPC_Scan", ParameterName = "GridCeilSize") / pow(2.0, floor(Voxelize_Subdivisions * ExpandAlphaRandmoized));
+    float3 GridUnitPosition_2;
+    float3 GridBilinearGradient;
+    float3 GridPosition_2;
+    MF_PP_GetGridWorldPosition(GridSize = Divide, GridUnitPosition = GridUnitPosition_2, GridBilinearGradient = GridBilinearGradient, GridPosition = GridPosition_2);
+    float2 Lerp = lerp(WorldToUVs(GridUnitPosition_2), UE.TextureCoordinate(), UE.CollectionParameter(Collection = "/Game/Scan/Material/MPC/MPC_Scan", ParameterName = "bFadedIn"));
+    #pragma endregion
+
+    #pragma region 扫描之后的场景
+    float3 SceneTexture_Distortion = UE.SceneTexture(Coordinates = Lerp, SceneTextureId = PostProcessInput0).Color.xyz;
+    float3 Multiply = UE.Desaturation(Input = SceneTexture_Distortion, Fraction = Base_Desaturation) * Base_Color;
+    #pragma endregion
+
+    #pragma region 颜色偏移
+    float3 Selected = UseOverlay ? lerp(Multiply, Overlay_ColorAndOpacity.xyz, Overlay_ColorAndOpacity.w) : Multiply;
+    #pragma endregion
+
+    #pragma region date - 脉冲遮罩
+
+    #pragma region 让脉冲从无开始
+    float Multiply_2 = UE.Multiply(A = PulseThickness, B = -1.0);
+    float Add = PulseRadius + PulseThickness;
+    #pragma endregion
+
+    float3 GridUnitPosition_3;
+    float3 GridPosition_3;
+    MF_Scan_GetGridWorldPosition(GridSize = UE.CollectionParameter(Collection = "/Game/Scan/Material/MPC/MPC_Scan", ParameterName = "GridCeilSize"), GridUnitPosition = GridUnitPosition_3, GridPosition = GridPosition_3);
+    float RingMask;
+    float OuterMask_2;
+    float InnerMask_2;
+    MF_Scan_RingMask(GridUnitPosition_3, UE.CollectionParameter(Collection = "/Game/Scan/Material/MPC/MPC_Scan", ParameterName = "Location"), Add, Multiply_2, PulseThickness, NormalizeTime = frac(UE.Time() * Pulse_Speed), RingMask = RingMask, OuterMask = OuterMask_2, InnerMask = InnerMask_2);
+    float Pulse = pow(RingMask, PulseFalloff);
+    #pragma endregion
+
+    #pragma region 提供一个遮罩，允许获取比场景逐渐显示部分大一点的范围，以为内部效果呈现出现时增强的效果
+    float3 GridUnitPosition_4;
+    float3 GridPosition_4;
+    MF_Scan_GetGridWorldPosition(GridSize = UE.CollectionParameter(Collection = "/Game/Scan/Material/MPC/MPC_Scan", ParameterName = "GridCeilSize"), GridUnitPosition = GridUnitPosition_4, GridPosition = GridPosition_4);
+    float RingMask_2;
+    float OuterMask_3;
+    float InnerMask_3;
+    MF_Scan_RingMask(GridUnitPosition_4, UE.CameraPositionWS(), BoostMask_Radius, Thickness = BoostMask_Thickness, NormalizeTime = ExpandAlpha, RingMask = RingMask_2, OuterMask = OuterMask_3, InnerMask = InnerMask_3);
+    float ExpandingBoostMask = lerp(RingMask_2, RingMask_2 * UE.OneMinus(Input = pow(ExpandAlpha, Boost_FallOff)), Boost_Fade);
+    #pragma endregion
+
+    #pragma region 使用模板测试与法线通道为角色外轮廓进行描边
+    float Outline;
+    float StencilMask;
+    MF_PP_StencilConvolutionKernel(MF_Scan_GetCharacterStencilIndex(), OutlineSize__S_, Outline = Outline, StencilMask = StencilMask);
+    float3 Lerp_2 = lerp(Selected, lerp(Outline_Color, Outline_HeighColor, ExpandingBoostMask), max(Outline, MF_PP_NormalConvolutionKernel(OutlineSize__S_, OutlinePower)) + OutlinePulse * Pulse);
+    float3 Selected_2 = UseOutline ? Lerp_2 : Selected;
+    #pragma endregion
+
+    #pragma region 菲涅尔效果，有着和描边同款的初始化高亮
+    float3 LinearInterpolate = UE.LinearInterpolate(A = Selected_2, B = 1.0, Alpha = MF_PP_NormalFresnel(FresnelFalloff, lerp(FresnelColor, FresnelHeighColor, ExpandingBoostMask)) + FresnelPulse * Pulse);
+    float3 Selected_3 = UseFresnel ? LinearInterpolate : Selected_2;
+    #pragma endregion
+
+    #pragma region 网格效果叠加上去
+    float Divide_2 = UE.CollectionParameter(Collection = "/Game/Scan/Material/MPC/MPC_Scan", ParameterName = "GridCeilSize") / pow(2.0, floor(GridSubdivisions * UE.OneMinus(Input = ExpandAlphaRandmoized)));
+    float3 GridUnitPosition_5;
+    float3 GridBilinearGradient_2;
+    float3 GridPosition_5;
+    MF_PP_GetGridWorldPosition(GridSize = Divide_2, GridUnitPosition = GridUnitPosition_5, GridBilinearGradient = GridBilinearGradient_2, GridPosition = GridPosition_5);
+    float R;
+    float G;
+    float B;
+    BreakOutFloat3Components(saturate(GridBilinearGradient_2 * UE.Multiply(A = Divide_2, B = 0.5)), R, G, B);
+    float3 Selected_4 = UseGridEffect ? Selected_3 + UE.OneMinus(Input = UE.Power(Base = R * G * B, Exponent = 4.0)) * GridColor : Selected_3;
+    #pragma endregion
+
+    #pragma region 世界点阵效果
+    float3 GridUnitPosition_6;
+    float3 GridBilinearGradient_3;
+    float3 GridPosition_6;
+    MF_PP_GetGridWorldPosition(GridSize = UE.CollectionParameter(Collection = "/Game/Scan/Material/MPC/MPC_Scan", ParameterName = "GridCeilSize"), GridUnitPosition = GridUnitPosition_6, GridBilinearGradient = GridBilinearGradient_3, GridPosition = GridPosition_6);
+    float3 Floor = floor(GridBilinearGradient_3 + saturate(lerp(Dots_Thickness, Dots_BoostThickness, Pulse)));
+
+    #pragma region 合并黑白纹理
+    float Mask_2 = Floor.z;
+    float Mask_3 = Floor.x;
+    float Max = max(Mask_3, Mask_2);
+    float Mask_4 = Floor.y;
+    float Multiply_3 = max(Mask_3, Mask_4) * max(Mask_4, Mask_2);
+    #pragma endregion
+
+    float3 Selected_5 = UseDots ? Selected_4 + Multiply_3 * Max * (lerp(Dots_Color, Dots_BoostColor, Pulse) * (Pulse * Dot_Pulse)) : Selected_4;
+    #pragma endregion
+
+    #pragma region 扫描图像先出现背景色，再出现扫描图像
+
+    #pragma region 核心混合逻辑
+    float3 GridUnitPosition_7;
+    float3 GridPosition_7;
+    MF_Scan_GetGridWorldPosition(GridSize = UE.CollectionParameter(Collection = "/Game/Scan/Material/MPC/MPC_Scan", ParameterName = "GridCeilSize"), GridUnitPosition = GridUnitPosition_7, GridPosition = GridPosition_7);
+    float RingMask_3;
+    float OuterMask_4;
+    float InnerMask_4;
+    MF_Scan_RingMask(GridUnitPosition_7, UE.CameraPositionWS(), TransitionDistance, Thickness = TransitionThickness, NormalizeTime = lerp(ExpandAlpha, ExpandAlphaRandmoized, RandomDegree), RingMask = RingMask_3, OuterMask = OuterMask_4, InnerMask = InnerMask_4);
+    #pragma endregion
+
+    #pragma region 为最远位置混合半透明
+    float RemapValueRange_Result = RemapValueRange(ExpandAlpha, 0.0, 1.0, 0.0, MaxTransparency);
+    #pragma endregion
+
+    float3 Selected_6 = UseTransition ? lerp(lerp(TransitionColor, SceneTexture_Distortion, RemapValueRange_Result), Selected_5, InnerMask_4) : Selected_5;
+    #pragma endregion
+
+    #pragma region 像素化扭曲
+    float3 Lerp_3 = lerp(UE.SceneTexture(Coordinates = DistortedUVs, SceneTextureId = PostProcessInput0).Color.xyz, Selected_6, InnerMask);
+    #pragma endregion
+
+    #pragma region 屏幕闪烁
+    float3 Multiply_4 = Flash_Color.xyz * Flash_Color.w * UE.CurveAtlasRowParameter(InputTime = UE.CollectionParameter(Collection = "/Game/Scan/Material/MPC/MPC_Scan", ParameterName = "NormalizedTime"), Curve = "/Game/Scan/Material/Curve/Curve_Scan_Speed", Atlas = "/Game/Scan/Material/Curve/CurveAtias_Scan_Base", ParameterName = "SpeedReset", Group = "Curve").B;
+    float3 Selected_7 = UseFlash ? Lerp_3 + Multiply_4 : Lerp_3;
+    #pragma endregion
+
+    #pragma region 通过自定义模板，让后期处理不在角色上生效（也可以使用细节面板中自带的模板测试选项）
+    float3 Lerp_4 = lerp(Selected_7, UE.SceneTexture(SceneTextureId = PostProcessInput0).Color.xyz, MF_Scan_GetStencilAtIndex(MF_Scan_GetCharacterStencilIndex()));
+    m.EmissiveColor = UseStencilTest ? Lerp_4 : Selected_7;
+    #pragma endregion
+}
+
+#pragma layout(Node, Var = Distortion_DistortionFallOff, X = -9152, Y = -496)
+#pragma layout(Node, Var = Distortion_InnierDistortion, X = -9392, Y = -556)
+#pragma layout(Node, Var = Distortion_OuterDistortion, X = -9392, Y = -656)
+#pragma layout(Node, Var = Distortion_Thickness, X = -9117, Y = -604)
+#pragma layout(Node, Var = Distortion_CellSize, X = -9104, Y = -704)
+#pragma layout(Node, Var = Base_Color, X = -9076, Y = 342)
+#pragma layout(Node, Var = Base_Desaturation, X = -9124, Y = 246)
+#pragma layout(Node, Var = ExpandAlpha, X = -47, Y = -943)
+#pragma layout(Node, Var = RandomGridSize, X = -562, Y = -530)
+#pragma layout(Node, Var = Mask, X = -89, Y = -704)
+#pragma layout(Node, Var = If, X = 706, Y = -883)
+#pragma layout(Node, Var = ExpandAlphaRandmoized, X = 846, Y = -882)
+#pragma layout(Node, Var = Voxelize_Subdivisions, X = -11012, Y = 306)
+#pragma layout(Node, Var = Divide, X = -10444, Y = 171)
+#pragma layout(Node, Var = Lerp, X = -9774, Y = 142)
+#pragma layout(Node, Var = SceneTexture_Distortion, X = -9108, Y = 134)
+#pragma layout(Node, Var = Multiply, X = -8756, Y = 214)
+#pragma layout(Node, Var = Overlay_ColorAndOpacity, X = -8502, Y = 196)
+#pragma layout(Node, Var = Selected, X = -8102, Y = 324)
+#pragma layout(Node, Var = PulseFalloff, X = -4790, Y = -459)
+#pragma layout(Node, Var = Pulse_Speed, X = -5172, Y = -264)
+#pragma layout(Node, Var = PulseThickness, X = -5630, Y = -292)
+#pragma layout(Node, Var = Multiply_2, X = -5406, Y = -308)
+#pragma layout(Node, Var = PulseRadius, X = -5566, Y = -436)
+#pragma layout(Node, Var = Add, X = -5310, Y = -420)
+#pragma layout(Node, Var = Pulse, X = -4752, Y = -582)
+#pragma layout(Node, Var = OutlinePulse, X = -7232, Y = 560)
+#pragma layout(Node, Var = OutlinePower, X = -7696, Y = 560)
+#pragma layout(Node, Var = OutlineSize__S_, X = -7736, Y = 474)
+#pragma layout(Node, Var = Boost_Fade, X = -7856, Y = 1232)
+#pragma layout(Node, Var = Boost_FallOff, X = -8288, Y = 1328)
+#pragma layout(Node, Var = BoostMask_Thickness, X = -8576, Y = 1264)
+#pragma layout(Node, Var = BoostMask_Radius, X = -8576, Y = 1152)
+#pragma layout(Node, Var = ExpandingBoostMask, X = -7712, Y = 1072)
+#pragma layout(Node, Var = Outline_HeighColor, X = -7632, Y = 144)
+#pragma layout(Node, Var = Outline_Color, X = -7776, Y = 32)
+#pragma layout(Node, Var = Lerp_2, X = -7222, Y = 233)
+#pragma layout(Node, Var = Selected_2, X = -7088, Y = 288)
+#pragma layout(Node, Var = FresnelPulse, X = -6272, Y = 624)
+#pragma layout(Node, Var = FresnelFalloff, X = -6336, Y = 528)
+#pragma layout(Node, Var = FresnelHeighColor, X = -6709, Y = 575)
+#pragma layout(Node, Var = FresnelColor, X = -6752, Y = 354)
+#pragma layout(Node, Var = LinearInterpolate, X = -6070, Y = 303)
+#pragma layout(Node, Var = Selected_3, X = -5904, Y = 288)
+#pragma layout(Node, Var = GridColor, X = -3844, Y = 486)
+#pragma layout(Node, Var = GridSubdivisions, X = -5513, Y = 512)
+#pragma layout(Node, Var = Divide_2, X = -4960, Y = 448)
+#pragma layout(Node, Var = Selected_4, X = -3382, Y = 321)
+#pragma layout(Node, Var = Dot_Pulse, X = -1360, Y = 320)
+#pragma layout(Node, Var = Dots_BoostColor, X = -1680, Y = 400)
+#pragma layout(Node, Var = Dots_Color, X = -1888, Y = 400)
+#pragma layout(Node, Var = Dots_BoostThickness, X = -2901, Y = 195)
+#pragma layout(Node, Var = Dots_Thickness, X = -2884, Y = 91)
+#pragma layout(Node, Var = Floor, X = -2085, Y = -7)
+#pragma layout(Node, Var = Mask_2, X = -1954, Y = 197)
+#pragma layout(Node, Var = Mask_3, X = -1954, Y = -7)
+#pragma layout(Node, Var = Max, X = -1792, Y = 96)
+#pragma layout(Node, Var = Mask_4, X = -1954, Y = 95)
+#pragma layout(Node, Var = Multiply_3, X = -1658, Y = -7)
+#pragma layout(Node, Var = Selected_5, X = -916, Y = 297)
+#pragma layout(Node, Var = RandomDegree, X = -27, Y = 878)
+#pragma layout(Node, Var = TransitionThickness, X = -187, Y = 766)
+#pragma layout(Node, Var = TransitionDistance, X = -174, Y = 653)
+#pragma layout(Node, Var = MaxTransparency, X = -530, Y = 396)
+#pragma layout(Node, Var = RemapValueRange_Result, X = -320, Y = 158)
+#pragma layout(Node, Var = TransitionColor, X = -102, Y = 84)
+#pragma layout(Node, Var = Selected_6, X = 490, Y = 292)
+#pragma layout(Node, Var = Lerp_3, X = 1393, Y = 277)
+#pragma layout(Node, Var = Flash_Color, X = 1648, Y = 336)
+#pragma layout(Node, Var = Multiply_4, X = 2032, Y = 352)
+#pragma layout(Node, Var = Selected_7, X = 2288, Y = 592)
+#pragma layout(Node, Var = Lerp_4, X = 3170, Y = 624)
+#pragma layout(Comment, Name = "像素化向外扩散", X = -9604, Y = 22, W = 992, H = 32)
+#pragma layout(Comment, Name = "扫描不影响球体", X = 2528, Y = 530, W = 272, H = 30)
+#pragma layout(Comment, Name = "场景逐渐显示", X = -576, Y = -16, W = 368, H = 32)
+#pragma layout(Comment, Name = "简单描边", X = -7840, Y = -64, W = 384, H = 32)
+#pragma layout(Comment, Name = "开始时增强效果", X = -8768, Y = 912, W = 256, H = 32)
+#pragma layout(Comment, Name = "菲涅尔叠加", X = -6800, Y = 192, W = 384, H = 32)
+#pragma layout(Comment, Name = "脉冲光效", X = -5682, Y = -840, W = 192, H = 48)
+#pragma layout(Comment, Name = "深度转位置", X = -7664, Y = -2864, W = 841, H = 633)
+#pragma layout(Comment, Name = "世界叠加网格", X = -5680, Y = 176, W = 368, H = 48)
+#pragma layout(Comment, Name = "世界点阵", X = -2992, Y = -160, W = 368, H = 48)
+#pragma layout(Comment, Name = "纹理降分辨率效果", X = -11076, Y = 18, W = 384, H = 48)

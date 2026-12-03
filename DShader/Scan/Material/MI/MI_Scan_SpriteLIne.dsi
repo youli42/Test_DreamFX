@@ -1,0 +1,2 @@
+/// @name /Game/Scan/Material/MI/MI_Scan_SpriteLIne
+#pragma instance(Parent = "/Game/Scan/Material/M_Scan_SpriteLIne")

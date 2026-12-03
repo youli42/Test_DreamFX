@@ -1,0 +1,10 @@
+// Decompiled by DreamShader from /Game/Scan/Material/MF/MF_Scan_GetCharacterStencilIndex.MF_Scan_GetCharacterStencilIndex
+
+/// @name /Game/Scan/Material/MF/MF_Scan_GetCharacterStencilIndex
+/// @pin Result Index
+export float MF_Scan_GetCharacterStencilIndex()
+{
+    return 1.0;
+}
+
+#pragma layout(Node, Var = Index, X = 200, Y = 300)
