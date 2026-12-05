@@ -68,7 +68,7 @@
 ue-mcp.local.yml
 
 # Dream Shader/FX 文件
-!/DShader/**/*.ds*
+!/DreamSource/Shader/**/*.ds*
 !/DFX/**/*
 # 生成的模块索引（dfx.ps1 index 可随时重建）
 DFX/.dfx-index.json*
@@ -82,7 +82,7 @@ DFX/DreamFX.code-workspace
 /Content/Samples/Niagara/*.uasset
 /Content/Boids/Niagara/
 /Content/Boids/Material/
-# 扫描特效的 DreamShader 构建产物（源文件在 DShader/Scan）
+# 扫描特效的 DreamShader 构建产物（源文件在 DreamSource/Shader/Scan）
 /Content/Scan/Material/M_Scan_*.uasset
 /Content/Scan/Material/MF/MF_Scan_*.uasset
 /Content/Scan/Material/MI/MI_Scan_*.uasset

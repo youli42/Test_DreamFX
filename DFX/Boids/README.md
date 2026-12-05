@@ -85,7 +85,7 @@
 | --- | --- |
 | `Niagara/NE/BoidsDebugGrid.dfe` | 可复用发射器：`CellsX×CellsY×CellsZ` 个粒子。MeshRenderer 画格子（占用≈满格、空格小点；绿=正常、红=溢出），SpriteRenderer 用下面的文字材质在格心打出**该格粒子数量** |
 | `Niagara/NM/BoidsDebugGrid.dfm` | 摆位 + 计数 + 配色：`ExecIndex → (i,j,k)` → 单元中心；读该格登记计数；写 `Scale` / `SpriteSize` / `Color` / `DynamicMaterialParameter` |
-| `DShader/Boids/Material/M_BoidsCellCount.dss` | 数字材质（构建到 `/Game/Boids/Material/M_BoidsCellCount`）：字形取引擎材质函数 `DebugScalarValues`，**颜色取粒子色**，于是数字随状态变色（绿/红）；`Gain` 是自发光增益 |
+| `DreamSource/Shader/Boids/Material/M_BoidsCellCount.dss` | 数字材质（构建到 `/Game/Boids/Material/M_BoidsCellCount`）：字形取引擎材质函数 `DebugScalarValues`，**颜色取粒子色**，于是数字随状态变色（绿/红）；`Gain` 是自发光增益 |
 
 宿主系统需要满足：声明 `User.CellsX/Y/Z` 与 `User.GridSize`、有 `DI<NeighborGrid3D> System.MyNeighborGrid3D`
 且每帧有人往里面登记粒子、把该发射器声明在填充网格的发射器**之后**（前两条由 `DFX3043` 在 `from` 行上检查）。
@@ -122,8 +122,8 @@ Emitter DebugGrid from "./NE/BoidsDebugGrid" { }
 
 ```bash
 # 数字材质（DreamShader 文本管线；check 只读，compile 落盘 Content/Boids/Material/）
-pwsh -File Plugins/DreamShader/.skill/dsc.ps1 check   DShader/Boids/Material/M_BoidsCellCount.dss
-pwsh -File Plugins/DreamShader/.skill/dsc.ps1 compile DShader/Boids/Material/M_BoidsCellCount.dss -Force
+pwsh -File Plugins/DreamShader/.skill/dsc.ps1 check   DreamSource/Shader/Boids/Material/M_BoidsCellCount.dss
+pwsh -File Plugins/DreamShader/.skill/dsc.ps1 compile DreamSource/Shader/Boids/Material/M_BoidsCellCount.dss -Force
 
 for m in BoidsAssignSchool BoidsMultiSchoolQuery BoidsSpawnSchool BoidsInitializeGrid BoidsFillGrid BoidsQueryGrid BoidsDebugGrid; do
   pwsh -File Plugins/DreamFX/.skill/dfx.ps1 build "DFX/Boids/Niagara/NM/$m.dfm" -Force
