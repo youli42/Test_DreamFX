@@ -1,5 +1,10 @@
 # AGENTS.md —— 本仓库的 Agent 与协作者约定
 
+## 特效与材质开发
+
+- 新增或修改 Niagara 特效时，使用 **DreamFX** 插件。用 DreamFXLang 编写或更新系统（`.dfs`）、发射器（`.dfe`）和模块（`.dfm`），再通过插件构建受影响的系统。
+- 新增或修改 Shader 材质时，使用 **DreamShader** 插件。用 DreamShaderLang 编写或更新材质、材质函数（`.dss`）或材质实例（`.dsi`），再通过插件检查并编译对应源文件。
+
 ## 1. 可以从文本编译出来的 uasset 不进入 git 管理
 
 **凡是可以由 DreamFXLang 文本源（`DFX/**/*.dfs`，以及生成模块的 `.dfm`）编译出来的 `.uasset`，一律不纳入 git 管理。**
