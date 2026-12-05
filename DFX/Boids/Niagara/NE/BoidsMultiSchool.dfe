@@ -8,7 +8,9 @@ Emitter(Name="Boids/Niagara/NE/BoidsMultiSchool", Root="Game")
     }
 
     EmitterSpawn = {
+        float Emitter.SchoolMotionSeed = RandomRangeFloat(RandomnessMode = SimulationDefaults, Minimum = 0.0, Maximum = 1.0);
         DI<ParticleRead> Emitter.MyAttributeReader = "{\"EmitterBinding\":{\"bindingMode\":\"Self\",\"emitterName\":\"None\"}}";
+        DI<RigidMeshCollisionQuery> Emitter.SchoolObstacles = "{\"ActorTags\":[\"BoidsObstacle\"],\"OnlyUseMoveable\":false,\"GlobalSearchAllowed\":true,\"GlobalSearchForced\":true}";
     }
 
     EmitterUpdate = {
@@ -104,6 +106,9 @@ Emitter(Name="Boids/Niagara/NE/BoidsMultiSchool", Root="Game")
         /Game/Boids/Niagara/NM/BoidsMultiSchoolQuery(
             GridIn = System.MyNeighborGrid3D,
             AttributeReader = Emitter.MyAttributeReader,
+            Obstacles = Emitter.SchoolObstacles,
+            In_ObstacleLookAhead = User.ObstacleLookAhead,
+            In_ObstacleClearance = User.ObstacleClearance,
             In_GridCenter = Engine.Owner.Position,
             In_GridSize = User.GridSize,
             In_PerceptionRadius = User.PerceptionRadius,
@@ -113,7 +118,10 @@ Emitter(Name="Boids/Niagara/NE/BoidsMultiSchool", Root="Game")
             In_WeightCohesion = User.WeightCohesion,
             In_CruiseVerticalScale = User.CruiseVerticalScale,
         In_SchoolGuidance = User.SchoolGuidance,
+        In_DepthAmplitude = User.SchoolDepthAmplitude,
+        In_DepthPeriod = User.SchoolDepthPeriod,
         In_SchoolAge = Emitter.Age,
+        In_MotionSeed = Emitter.SchoolMotionSeed,
         In_SchoolOffset = Particles.SchoolOffset,
         In_SchoolRadial = Particles.SchoolRadial,
         In_SchoolId = Particles.SchoolId,

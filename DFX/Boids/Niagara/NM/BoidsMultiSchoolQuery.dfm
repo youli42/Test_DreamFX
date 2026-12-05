@@ -9,6 +9,9 @@ Module(Name="Boids/Niagara/NM/BoidsMultiSchoolQuery", Root="Game")
     Inputs = {
         DI<NeighborGrid3D> GridIn;
         DI<ParticleRead>   AttributeReader;
+        DI<RigidMeshCollisionQuery> Obstacles;
+        float   In_ObstacleLookAhead = 0.0;
+        float   In_ObstacleClearance = 95.0;
         Vector  In_GridCenter = (0.0, 0.0, 0.0);
         Vector  In_GridSize   = (4000.0, 4000.0, 4000.0);
         float   In_PerceptionRadius = 90.0;
@@ -20,7 +23,10 @@ Module(Name="Boids/Niagara/NM/BoidsMultiSchoolQuery", Root="Game")
         int     In_SchoolId = 0;
         Vector  In_SchoolRadial = (1.0, 0.0, 0.0);
         float   In_SchoolGuidance = 0.0;
+        float   In_DepthAmplitude = 0.0;
+        float   In_DepthPeriod = 40.0;
         float   In_SchoolAge = 0.0;
+        float   In_MotionSeed = 0.0;
         Vector  In_SchoolOffset = (0.0, 0.0, 0.0);
         float   In_MaxSpeed         = 350.0;
         float   In_MinSpeed         = 120.0;
@@ -46,6 +52,7 @@ Module(Name="Boids/Niagara/NM/BoidsMultiSchoolQuery", Root="Game")
     }
 
     Body = {
+        float Particles.SchoolObstacleInfluence = 0.0;
 
         float3 In_Position       = Particles.Position;
         float3 In_Velocity       = Particles.Velocity;
@@ -212,18 +219,46 @@ Module(Name="Boids/Niagara/NM/BoidsMultiSchoolQuery", Root="Game")
             float2 along = float2(-radial.y, radial.x);
             float2 axes = extent * float2(0.50, 0.25);
             float omega = (0.60 + 0.04 * In_SchoolId) * In_MaxSpeed / axes.x;
-            float phase = In_SchoolAge * omega + clamp(In_SchoolOffset.x / axes.x, -1.0, 1.0);
+            // 一次出生共用一个种子，再按群号派生节奏。群内共享变化，个体保留队形相位差。
+            float3 randomPhase = 6.2831853 * frac(sin((In_SchoolId + 1.0 + 83.0 * In_MotionSeed)
+                                * float3(12.9898, 78.233, 39.425)) * 43758.5453);
+            float slotPhase = clamp(In_SchoolOffset.x / axes.x, -1.0, 1.0);
+            float turnBeat = 0.52 * In_SchoolAge * omega + randomPhase.y;
+            float phase = In_SchoolAge * omega + slotPhase + 0.36 * (sin(turnBeat) - sin(randomPhase.y));
+            float turnRate = omega * (1.0 + 0.1872 * cos(turnBeat));
             float2 tangent = along * (axes.x * cos(phase)) - radial * (axes.y * sin(phase));
             float2 left = normalize(float2(-tangent.y, tangent.x));
             float2 route = radial * (0.56 * extent - axes.y * (1.0 - cos(phase)))
                          + along * (axes.x * sin(phase));
             float2 lateral = left * clamp(In_SchoolOffset.y, -0.55 * axes.y, 0.55 * axes.y);
-            float3 offset = In_GridCenter - In_Position + float3(route + lateral, In_SchoolOffset.z);
+            // 深度目标和垂直切向速度取自同一条曲线。各群错相，队内沿用前排领先的相位差。
+            float depthRate = 6.2831853 * (0.82 + 0.36 * randomPhase.z / 6.2831853) / max(In_DepthPeriod, 1.0);
+            float clockPhase = In_SchoolAge * depthRate + slotPhase;
+            float slowBeat = 0.47 * clockPhase + randomPhase.y;
+            float depthPhase = clockPhase + randomPhase.x + 0.85 * sin(slowBeat);
+            float phaseRate = depthRate * (1.0 + 0.3995 * cos(slowBeat));
+            float swellPhase = 0.31 * clockPhase + randomPhase.z;
+            float swell = 0.86 + 0.14 * sin(swellPhase);
+            float swellRate = 0.0434 * depthRate * cos(swellPhase);
+            float halfHeight = (In_BoundaryMode == 0) ? In_BoundaryRadius
+                             : 0.5 * In_GridSize.z * clamp(In_BoundaryMargin, 0.1, 1.0);
+            float room = max(0.0, halfHeight * clamp(In_BoxShellStart, 0.05, 0.95) - abs(In_SchoolOffset.z));
+            float amplitude = min(max(In_DepthAmplitude, 0.0), min(room, 0.65 * In_MaxSpeed / (1.45 * depthRate)));
+
+            // 出生时从原有水层平滑起游，避免不同相位的鱼群突然追向远处的高度。
+            float rampTime = max(1.0, 0.25 * max(In_DepthPeriod, 1.0));
+            float u = saturate(In_SchoolAge / rampTime);
+            float ramp = u * u * (3.0 - 2.0 * u);
+            float rampRate = 6.0 * u * (1.0 - u) / rampTime;
+            float depth = amplitude * ramp * swell * sin(depthPhase);
+            float verticalSpeed = amplitude * ((rampRate * swell + ramp * swellRate) * sin(depthPhase)
+                                + ramp * swell * phaseRate * cos(depthPhase));
+            float3 offset = In_GridCenter - In_Position + float3(route + lateral, In_SchoolOffset.z + depth);
             float distanceToRoute = length(offset);
             float perception = max(In_PerceptionRadius, 1.0);
             float regroup = smoothstep(0.4 * perception, 2.0 * perception, distanceToRoute);
 
-            float3 travel = float3(omega * tangent, 0.0);
+            float3 travel = float3(turnRate * tangent, verticalSpeed);
             float3 catchup = offset * (0.85 * regroup);
             catchup.z *= saturate(In_CruiseVerticalScale);
             float3 guide = travel + catchup;
@@ -234,10 +269,58 @@ Module(Name="Boids/Niagara/NM/BoidsMultiSchoolQuery", Root="Game")
             TargetSpeed = lerp(In_MaxSpeed, clamp(guideSpeed, In_MinSpeed, In_MaxSpeed), saturate(In_SchoolGuidance));
         }
 
-        if(FlockWeight > 0.0001 || In_SchoolGuidance > 0.0 || SepFade > 0.0)
+        float3 SteerDirection = CruiseDirection + SeparationDir * In_WeightSeparation;
+        float ObstacleInfluence = 0.0;
+#if GPU_SIMULATION
+        if (In_ObstacleLookAhead > 0.0)
         {
-            float3 SteerDirection = CruiseDirection + SeparationDir * In_WeightSeparation;
+            // 沿当前速度预查，亦略微朝拟转向偏移，提前发现下一步会碰到的物体。
+            float3 desired = SteerDirection / max(length(SteerDirection), 0.0001);
+            float3 forward = In_Velocity / max(length(In_Velocity), 0.0001) + 0.3 * desired;
+            forward /= max(length(forward), 0.0001);
+            float clearance = max(In_ObstacleClearance, 12.0);
+            float lookAhead = min(In_ObstacleLookAhead, 2.5 * max(length(In_Velocity), In_MinSpeed));
+            float queryDt = max(In_DeltaTime, 0.0001);
+            float3 obstacleNormal = float3(0.0, 0.0, 0.0);
 
+            for (int probe = 0; probe <= 4; ++probe)
+            {
+                float fraction = 0.25 * probe;
+                float3 probePosition = In_Position + forward * (lookAhead * fraction);
+                float distance;
+                float3 surface;
+                float3 normal;
+                float3 surfaceVelocity;
+                Obstacles.GetClosestPoint(probePosition, queryDt, 1.0, distance, surface, normal, surfaceVelocity);
+                float signedDistance = dot(probePosition - surface, normal);
+                float approach = saturate(-3.0 * dot(forward, normal));
+                float proximity = 1.0 - smoothstep(0.15 * clearance, clearance, signedDistance);
+                float weight = proximity * approach * (1.0 - 0.5 * fraction);
+                if (weight > ObstacleInfluence && dot(normal, normal) > 0.5)
+                {
+                    ObstacleInfluence = weight;
+                    obstacleNormal = normal;
+                }
+            }
+
+            if (ObstacleInfluence > 0.0)
+            {
+                // 擦边时保持切向速度。正对障碍时，以表面法线选定侧向，避免鱼停在墙前。
+                float3 tangent = forward - obstacleNormal * dot(forward, obstacleNormal);
+                if (dot(tangent, tangent) < 0.06)
+                {
+                    tangent = cross(obstacleNormal, float3(0.0, 0.0, 1.0));
+                    if (dot(tangent, tangent) < 0.06) { tangent = cross(obstacleNormal, float3(0.0, 1.0, 0.0)); }
+                }
+                float3 detour = normalize(tangent) + 0.60 * obstacleNormal;
+                SteerDirection = lerp(desired, normalize(detour), saturate(2.2 * ObstacleInfluence));
+            }
+        }
+#endif
+        Particles.SchoolObstacleInfluence = ObstacleInfluence;
+
+        if(FlockWeight > 0.0001 || In_SchoolGuidance > 0.0 || SepFade > 0.0 || ObstacleInfluence > 0.0)
+        {
             const float3 DesiredVelocity = SteerDirection / max(length(SteerDirection), 0.0001) * TargetSpeed;
             float3 SteeringForce = DesiredVelocity - In_Velocity;
             const float SteerMagnitude = length(SteeringForce);
@@ -268,7 +351,8 @@ Module(Name="Boids/Niagara/NM/BoidsMultiSchoolQuery", Root="Game")
             {
 
 
-                float3 TurnAxis = cross(DirFrom, float3(0.0, 0.0, 1.0));
+                float3 TurnAxis = DirTo - DirFrom * dot(DirFrom, DirTo);
+                if(length(TurnAxis) < 0.0001) { TurnAxis = cross(DirFrom, float3(0.0, 0.0, 1.0)); }
                 if(length(TurnAxis) < 0.0001) { TurnAxis = cross(DirFrom, float3(0.0, 1.0, 0.0)); }
 
                 TurnAxis = normalize(TurnAxis);
@@ -350,6 +434,24 @@ Module(Name="Boids/Niagara/NM/BoidsMultiSchoolQuery", Root="Game")
             }
         }
 
+#if GPU_SIMULATION
+        // 极近时处理已经发生的穿透，并去掉朝碰撞体内部的速度分量。
+        if (In_ObstacleLookAhead > 0.0)
+        {
+            float distance;
+            float3 surface;
+            float3 normal;
+            float3 surfaceVelocity;
+            float3 position = Particles.Position;
+            Obstacles.GetClosestPoint(position, max(In_DeltaTime, 0.0001), 1.0, distance, surface, normal, surfaceVelocity);
+            float signedDistance = dot(position - surface, normal);
+            if (dot(normal, normal) > 0.5 && signedDistance < 12.0)
+            {
+                Particles.Position += normal * (12.0 - signedDistance);
+                NewVelocity -= normal * min(0.0, dot(NewVelocity - surfaceVelocity, normal));
+            }
+        }
+#endif
         Particles.Velocity = NewVelocity;
 
 

@@ -17,8 +17,10 @@ System(Name="Boids/Niagara/NS_Boids_MultiSchool", Root="Game")
         }
 
         Group("群体") {
-            int SchoolCount = 3 [ Description="群数（1–6）；Count 为总鱼数。改群数后重启模拟。" ];
+            int SchoolCount = 5 [ Description="群数（1–6）。五群时前两群各占六份，后三群各占一份；其他群数均分。改动后重启模拟。" ];
             float SchoolGuidance = 0.85 [ Description="回到本群巡游队伍的强度，0–1。" ];
+            float SchoolDepthAmplitude = 470.0 [ Description="各群巡游相对出生水层的升沉幅度上限（cm），0 恢复水平路线。幅度受空间和巡游速度约束。" ];
+            float SchoolDepthPeriod = 46.0 [ Description="平均升沉周期（秒）；各群有独立的速度、相位和幅度变化。" ];
             int   Count       = 900   [ Description="boid 数量（一次 burst；用 burst 而非 SpawnRate 以固定规模）" ];
             float SpawnRadius = 375.0 [ Description="出生椭球长半轴（cm），宽、高半轴分别为其 0.60、0.35 倍" ];
         }
@@ -34,6 +36,11 @@ System(Name="Boids/Niagara/NS_Boids_MultiSchool", Root="Game")
             float WeightSeparation = 2.0 [ Description="分离权重" ];
             float WeightAlignment  = 2.2 [ Description="对齐权重——鱼群拉长靠它：强对齐让全群同向流动" ];
             float WeightCohesion   = 0.6 [ Description="聚合权重——调低防抱团成球；靠盲区维持群体不散" ];
+        }
+
+        Group("场景避障") {
+            float ObstacleLookAhead = 390.0 [ Description="沿速度方向预查场景碰撞的距离（cm）。0 关闭场景避障。" ];
+            float ObstacleClearance = 95.0 [ Description="鱼开始绕开障碍物的表面距离（cm）。" ];
         }
 
         Group("运动限制") {

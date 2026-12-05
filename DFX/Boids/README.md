@@ -12,15 +12,19 @@
 
 ## 三个学习阶段
 
-在内容浏览器打开 `/Game/Boids/Niagara/`，双击下表中的系统即可分别预览。要在场景里比较，打开 `/Game/Boids/Maps/LE_Boids` 看第一阶段，打开 `/Game/Boids/Maps/LE_Boids_MultiSchool` 看第三阶段的三群鱼交会与归队。
+在内容浏览器打开 `/Game/Boids/Niagara/`，双击下表中的系统即可分别预览。要在场景里比较，打开 `/Game/Boids/Maps/LE_Boids` 看第一阶段，打开 `/Game/Boids/Maps/LE_Boids_MultiSchool` 看第三阶段的五群鱼交会与归队。
 
 | 系统 | 发射器和行为 | 观察重点 |
 | --- | --- | --- |
 | `NS_Boids` | 原 `Boids` 发射器。局部对齐、聚合、分离与水平巡游偏好 | 鱼只跟随感知范围内的邻居，失联的小团可能各自游走 |
 | `NS_Boids_SingleSchool` | 在第一阶段上增加共同巡游目标，`SchoolGuidance` 默认 0.85 | 大队伍按前后顺序过弯，掉队的鱼追向同一条路线 |
-| `NS_Boids_MultiSchool` | 独立的 `MultiSchool` 发射器。900 条鱼默认均分为三群 | 颜色代表群身份。同色鱼互相对齐和聚合，不同颜色的鱼近距离避让，交会后各自归队 |
+| `NS_Boids_MultiSchool` | 独立的 `MultiSchool` 发射器。默认两支大群各 360 条、三支小群各 60 条 | 颜色代表群身份。同群鱼一起转弯，交会时互相避让，遇到场景障碍会绕过去 |
 
 第三阶段从 `Niagara/NE/BoidsMultiSchool.dfe` 开始读。出生时 `BoidsAssignSchool.dfm` 分配固定的 `Particles.SchoolId`，设置群色、出生位置和航向。`BoidsMultiSchoolQuery.dfm` 先对所有近邻做碰撞和分离，再用群编号筛选对齐与聚合的邻居，最后按本群的路线转向。调整 `SchoolCount`（1–6）后重启模拟；`Count` 是所有群的总鱼数。
+
+从侧面观察多鱼群时，`SchoolDepthAmplitude` 控制目标升沉幅度（默认上限 470 cm），`SchoolDepthPeriod` 控制平均周期（默认 46 秒）。同群鱼共享升沉节奏和过弯速度，出生队形决定跟随时差。五群模式按 6∶6∶1∶1∶1 分配，小群出生椭球的各轴约为大群的 55%。其余群数按出生序号轮流均分。
+
+在 `LE_Boids_MultiSchool` 的大纲中，`Boids Obstacles` 文件夹包含三处障碍。要把新的静态网格加入避障，给 Actor 添加 `BoidsObstacle` 标签，并为网格配置简单碰撞。发射器用 `RigidMeshCollisionQuery` 读取这些碰撞体，沿鱼的前进方向预查表面并沿切线绕行。调节 `ObstacleLookAhead`（默认 390 cm）和 `ObstacleClearance`（默认 95 cm）可以改变预查距离与绕行间距。
 
 ## 命名约定
 
