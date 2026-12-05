@@ -5,10 +5,22 @@
 | 位置 | 内容 | 对应引擎路径 |
 | --- | --- | --- |
 | `DFX/Boids/Niagara/` | `NS_Boids.dfs`（Niagara 系统）文本源 | 构建到 `/Game/Boids/Niagara/NS_Boids`（原位） |
-| `DFX/Boids/Niagara/NM/` | 4 份 `.dfm`（模块）文本源（含调试网格 `BoidsDebugGrid`） | 构建到 `/Game/Boids/Niagara/NM/...`（原位） |
+| `DFX/Boids/Niagara/NM/` | 7 份 `.dfm`（模块）文本源（含调试网格 `BoidsDebugGrid`） | 构建到 `/Game/Boids/Niagara/NM/...`（原位） |
 | `DFX/Boids/Niagara/NE/` | `BoidsDebugGrid.dfe`（可复用调试发射器）。`.dfe` 自身不产资产（DFX5097），由 `.dfs` 的 `from` 拷入 | 无（只有文本源） |
 | `Content/Boids/Niagara/NM/` | 上述 `.dfm` 的构建产物（`.uasset`，不入库） | 同上 |
 | `Content/Boids/Maps/` | 关卡。`.umap` 无法由 DFX 文本表达，在编辑器内创建后保存到这里（`.gitignore` 只收 `.uasset`/`.umap`，无需占位文件） | `/Game/Boids/Maps/...` |
+
+## 三个学习阶段
+
+在内容浏览器打开 `/Game/Boids/Niagara/`，双击下表中的系统即可分别预览。要在场景里比较，打开 `/Game/Boids/Maps/LE_Boids` 看第一阶段，打开 `/Game/Boids/Maps/LE_Boids_MultiSchool` 看第三阶段的三群鱼交会与归队。
+
+| 系统 | 发射器和行为 | 观察重点 |
+| --- | --- | --- |
+| `NS_Boids` | 原 `Boids` 发射器。局部对齐、聚合、分离与水平巡游偏好 | 鱼只跟随感知范围内的邻居，失联的小团可能各自游走 |
+| `NS_Boids_SingleSchool` | 在第一阶段上增加共同巡游目标，`SchoolGuidance` 默认 0.85 | 大队伍按前后顺序过弯，掉队的鱼追向同一条路线 |
+| `NS_Boids_MultiSchool` | 独立的 `MultiSchool` 发射器。900 条鱼默认均分为三群 | 颜色代表群身份。同色鱼互相对齐和聚合，不同颜色的鱼近距离避让，交会后各自归队 |
+
+第三阶段从 `Niagara/NE/BoidsMultiSchool.dfe` 开始读。出生时 `BoidsAssignSchool.dfm` 分配固定的 `Particles.SchoolId`，设置群色、出生位置和航向。`BoidsMultiSchoolQuery.dfm` 先对所有近邻做碰撞和分离，再用群编号筛选对齐与聚合的邻居，最后按本群的路线转向。调整 `SchoolCount`（1–6）后重启模拟；`Count` 是所有群的总鱼数。
 
 ## 命名约定
 
@@ -38,13 +50,21 @@
   Cells 按感知半径反推。
 - **实现规则**：累加器在 `#if GPU_SIMULATION` 之前清零；矩阵输入拆 `W2URow0..3`（DFX4021）；
   `Type Particles.X = ...;` 声明行上方不得有注释；Stage 只写 `Velocity`（位置积分由引擎负责，
-  Stage 运行在积分之后，勿双重积分）。
+  Stage 运行在积分之后，勿双重积分）——唯一例外是 BoidsQueryGrid 的硬碰撞位置重叠分离
+  （`In_CollisionRadius`，直接挪位置解算穿透，不经积分器，2026-10-24 止坍缩用）。
 - **转向卫生**（issue #7）：`User.MaxTurnRate` 给速度方向加角速度上限（`MaxForce` 在默认参数下
   是死代码，别再指望它），**边界回收力不受该上限限制**——否则 #2 的回中被拖慢；无邻居时保持直飞
   （旧实现把期望速度算成 0，等于全速刹车到 `MinSpeed`，速度在 80↔300 之间脉动 → 箭头长度忽长
   忽短）；分离累加量近 0 时按"一个邻居满推力的 5%"死区 + 0.05→0.5 线性淡入（不让浮点噪声变成
   单位方向，而它的权重最大）；感知球边界用 `smoothstep(R×0.75, R, d)` 渐隐；模块内 `dt` 夹到
-  1/30。三规则"各自单位化后加权"仍是启发式，带幅度的加权留作后续。
+  1/30。三规则"各自单位化后加权"只对对齐/聚合成立；分离已改带幅度——近邻按 1/d 加权累加，
+  合成处幅值 = 单位方向 × (1 + min(SepLen, 2))，拥挤时远压过聚合/对齐，防止聚坨到完全重叠
+  （完全重合时分离累加量趋 0、被死区滤掉，旧的纯归一化版本对此无解——2026-10-24 观察到的坍缩根因）。
+- **形状调优（2026-10-24）**：各向同性感知的稳态是**圆球**；要长条形鱼群靠**后方盲区**（Couzin 模型）——
+  `User.BlindZoneDot` 点积阈值把对齐/聚合的正后方邻居**衰减**到 `User.BlindAttenuation`（默认 0.15，
+  分离/碰撞照常），鱼追前面尾流 → 群拉成链。衰减不能是硬 0：硬 0 时掉队者（邻居全在正后方）三规则全哑、
+  直飞失联（2026-10-24 实测大量蓝/红孤箭），微弱后视就是它们回群的路。
+  配套参数：对齐↑聚合↓（2.2/0.6）、MaxNeighbors 40（20 在稠密时溢出丢邻居，调试网格红格）。
 - **参数**：Wsep≈1.5 / Walgn≈1.0 / Wcoh≈1.0；Rsep≈0.3–0.5·R；
   MinSpeed < MaxSpeed ≤ SolveForces 的 SpeedLimit(500)。
 - **边界形状**（`User.BoundaryMode`，issue #6）：`0 = Sphere`——半径 `BoundaryRadius` 的球，
@@ -98,14 +118,14 @@ Emitter DebugGrid from "./NE/BoidsDebugGrid" { }
 
 ## 构建 / 校验
 
-四个模块按 `/Game/Boids/Niagara/NM/...` 被系统引用，所以先建模块再建系统：
+各阶段的模块按 `/Game/Boids/Niagara/NM/...` 被系统引用，所以先建模块再建系统：
 
 ```bash
 # 数字材质（DreamShader 文本管线；check 只读，compile 落盘 Content/Boids/Material/）
 pwsh -File Plugins/DreamShader/.skill/dsc.ps1 check   DShader/Boids/Material/M_BoidsCellCount.dss
 pwsh -File Plugins/DreamShader/.skill/dsc.ps1 compile DShader/Boids/Material/M_BoidsCellCount.dss -Force
 
-for m in BoidsInitializeGrid BoidsFillGrid BoidsQueryGrid BoidsDebugGrid; do
+for m in BoidsAssignSchool BoidsMultiSchoolQuery BoidsSpawnSchool BoidsInitializeGrid BoidsFillGrid BoidsQueryGrid BoidsDebugGrid; do
   pwsh -File Plugins/DreamFX/.skill/dfx.ps1 build "DFX/Boids/Niagara/NM/$m.dfm" -Force
 done
 pwsh -File Plugins/DreamFX/.skill/dfx.ps1 build  DFX/Boids/Niagara/NS_Boids.dfs -Force

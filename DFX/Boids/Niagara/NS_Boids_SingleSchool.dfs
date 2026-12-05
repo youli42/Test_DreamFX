@@ -1,0 +1,85 @@
+// 阶段二：继承阶段一的网格、渲染与运动设置，只覆盖出生和转向栈。
+System(Name="Boids/Niagara/NS_Boids_SingleSchool", Root="Game", Parent="./NS_Boids.dfs")
+{
+    Properties = {
+        Group("行为权重") {
+            float SchoolGuidance = 0.85 [ Description="整群沿水平巡游路线转向及归队的强度（0–1）。0 恢复仅邻域驱动。" ];
+        }
+    }
+    Emitter Boids
+    {
+        ParticleSpawn = {
+            float Particles.Radius = RandomRangeFloat(RandomnessMode = SimulationDefaults, Minimum = 6.0, Maximum = 14.0);
+            V2/InitializeParticle(
+                LifetimeMode = DirectSet,
+                ColorMode = RandomRange,
+                ColorChannelMode = LinkRGB/LinkA,
+                ColorRandomnessMode = SimulationDefaults,
+                PositionMode = SimulationPosition,
+                MassMode = DirectSet,
+                SpriteSizeMode = Uniform,
+                SpriteRotationMode = Unset,
+                SpriteUVMode = Unset,
+                MeshScaleMode = Unset,
+                MeshRendererArrayVisibilityMode = Unset,
+                RibbonWidthMode = Unset,
+                RibbonFacingMode = Unset,
+                RibbonTwistMode = Unset,
+                ColorMinimum = (0.0, 1.0, 0.0, 1.0),
+                ColorMaximum = (0.0, 1.0, 0.0, 1.0),
+                Lifetime = 1.0,
+                UsePositionOffset = false,
+                Mass = Multiply_Float(
+                    A = Multiply_Float(
+                        A = Multiply_Float(A = Divide_Float(A = 4.0, B = 3.0), B = 3.141593),
+                        B = Power(a = Particles.Radius, b = 3.0)
+                    ),
+                    B = 0.00008
+                ),
+                WriteMaterialRandom = true,
+                UniformSpriteSize = 24.0
+            );
+            // 网格缩放不在出生时写死：箭头长度与速度绑定，由 ParticleUpdate 每帧按当前速度写入
+            // Particles.Scale（见下）。InitializeParticle 的 MeshScaleMode 置为 Unset，避免多写一份均匀缩放。
+            /Game/Boids/Niagara/NM/BoidsSpawnSchool(
+                In_PositionSample = RandomRangeVector(Minimum = (0.0, 0.0, 0.0), Maximum = (1.0, 1.0, 1.0)),
+                In_MotionSample = RandomRangeVector(Minimum = (0.0, 0.0, 0.0), Maximum = (1.0, 1.0, 1.0)),
+                In_SpawnRadius = User.SpawnRadius,
+                In_MinSpeed = User.MinSpeed,
+                In_MaxSpeed = User.MaxSpeed
+            );
+            Vector Particles.SchoolOffset = hlsl { Particles.Position - Engine.Owner.Position };
+        }
+
+        Stage Boids = {
+            /Game/Boids/Niagara/NM/BoidsQueryGrid(
+                GridIn = System.MyNeighborGrid3D,
+                AttributeReader = Emitter.MyAttributeReader,
+                In_GridCenter = Engine.Owner.Position,
+                In_GridSize = User.GridSize,
+                In_PerceptionRadius = User.PerceptionRadius,
+                In_SeparationRadius = User.SeparationRadius,
+                In_WeightSeparation = User.WeightSeparation,
+                In_WeightAlignment = User.WeightAlignment,
+                In_WeightCohesion = User.WeightCohesion,
+                In_CruiseVerticalScale = User.CruiseVerticalScale,
+                In_SchoolGuidance = User.SchoolGuidance,
+                In_SchoolAge = Emitter.Age,
+                In_SchoolOffset = Particles.SchoolOffset,
+                In_MaxSpeed = User.MaxSpeed,
+                In_MinSpeed = User.MinSpeed,
+                In_MaxForce = User.MaxForce,
+                In_MaxTurnRate = User.MaxTurnRate,
+                In_CollisionRadius = User.CollisionRadius,
+                In_BlindZoneDot = User.BlindZoneDot,
+                In_BlindAttenuation = User.BlindAttenuation,
+                In_AnchorPosition = Engine.Owner.Position,
+                In_BoundaryMode = User.BoundaryMode,
+                In_BoundaryRadius = User.BoundaryRadius,
+                In_BoundaryMargin = User.BoundaryMargin,
+                In_BoxShellStart = User.BoxShellStart,
+                In_BoundaryForce = User.BoundaryForce
+            );
+        }
+    }
+}
