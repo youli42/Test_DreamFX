@@ -1,0 +1,168 @@
+Emitter(Name="Boids/Niagara/NE/BoidsMultiSchool", Root="Game")
+{
+    Settings = {
+        SimTarget = GPU;
+        CalculateBoundsMode = Fixed;
+        FixedBounds = box(-2400.0, -2400.0, -2400.0, 2400.0, 2400.0, 2400.0);
+        QualityLevelMask = 31;
+    }
+
+    EmitterSpawn = {
+        float Emitter.SchoolMotionSeed = RandomRangeFloat(RandomnessMode = SimulationDefaults, Minimum = 0.0, Maximum = 1.0);
+        DI<ParticleRead> Emitter.MyAttributeReader = "{\"EmitterBinding\":{\"bindingMode\":\"Self\",\"emitterName\":\"None\"}}";
+        DI<RigidMeshCollisionQuery> Emitter.SchoolObstacles = "{\"ActorTags\":[\"BoidsObstacle\"],\"OnlyUseMoveable\":false,\"GlobalSearchAllowed\":true,\"GlobalSearchForced\":true}";
+    }
+
+    EmitterUpdate = {
+        EmitterState(
+            LifeCycleMode = Self,
+            InactiveResponse = Complete,
+            LoopBehavior = Once,
+
+
+
+            LoopDurationMode = Infinite,
+            ScalabilityMode = System,
+            UseLoopDelay = false
+        );
+        SpawnBurst_Instantaneous(SpawnCount = User.Count, UseSpawnProbability = false, UseLoopCountLimit = false);
+    }
+
+    ParticleSpawn = {
+        float Particles.Radius = RandomRangeFloat(RandomnessMode = SimulationDefaults, Minimum = 6.0, Maximum = 14.0);
+        V2/InitializeParticle(
+            LifetimeMode = DirectSet,
+            ColorMode = RandomRange,
+            ColorChannelMode = LinkRGB/LinkA,
+            ColorRandomnessMode = SimulationDefaults,
+            PositionMode = SimulationPosition,
+            MassMode = DirectSet,
+            SpriteSizeMode = Uniform,
+            SpriteRotationMode = Unset,
+            SpriteUVMode = Unset,
+            MeshScaleMode = Unset,
+            MeshRendererArrayVisibilityMode = Unset,
+            RibbonWidthMode = Unset,
+            RibbonFacingMode = Unset,
+            RibbonTwistMode = Unset,
+            ColorMinimum = (0.0, 1.0, 0.0, 1.0),
+            ColorMaximum = (0.0, 1.0, 0.0, 1.0),
+            Lifetime = 1.0,
+            UsePositionOffset = false,
+            Mass = Multiply_Float(
+                A = Multiply_Float(
+                    A = Multiply_Float(A = Divide_Float(A = 4.0, B = 3.0), B = 3.141593),
+                    B = Power(a = Particles.Radius, b = 3.0)
+                ),
+                B = 0.00008
+            ),
+            WriteMaterialRandom = true,
+            UniformSpriteSize = 24.0
+        );
+
+
+        /Game/Boids/Niagara/NM/BoidsSpawnSchool(
+            In_PositionSample = RandomRangeVector(Minimum = (0.0, 0.0, 0.0), Maximum = (1.0, 1.0, 1.0)),
+            In_MotionSample = RandomRangeVector(Minimum = (0.0, 0.0, 0.0), Maximum = (1.0, 1.0, 1.0)),
+            In_SpawnRadius = User.SpawnRadius,
+            In_MinSpeed = User.MinSpeed,
+            In_MaxSpeed = User.MaxSpeed
+        );
+        /Game/Boids/Niagara/NM/BoidsAssignSchool(SchoolCount = User.SchoolCount, Center = Engine.Owner.Position, GridSize = User.GridSize);
+    }
+
+    ParticleUpdate = {
+        ParticleState@1.1(
+            KillParticlesWhenLifetimeHasElapsed = false,
+            LoopParticlesLifetime = false,
+            LetInfinitelyLivedParticlesDieWhenEmitterDeactivates = false
+        );
+        SolveForcesAndVelocity(
+            WritetoPresolveProperties = true,
+            ClampVelocity = true,
+            SpeedLimit = 500.0,
+            LimitAcceleration = false,
+            WritetoIntrinsicProperties = true,
+
+
+            DeltaTime = Engine.DeltaTime
+        );
+
+
+
+
+        Vector Particles.Scale = hlsl { float3(length(Particles.Velocity) * 0.014, 3.5, 3.5) };
+    }
+
+    Stage FillGrid = {
+        /Game/Boids/Niagara/NM/BoidsFillGrid(
+            GridIn = System.MyNeighborGrid3D,
+            In_GridCenter = Engine.Owner.Position,
+            In_GridSize = User.GridSize
+        );
+    }
+
+    Stage Boids = {
+        /Game/Boids/Niagara/NM/BoidsMultiSchoolQuery(
+            GridIn = System.MyNeighborGrid3D,
+            AttributeReader = Emitter.MyAttributeReader,
+            Obstacles = Emitter.SchoolObstacles,
+            In_ObstacleLookAhead = User.ObstacleLookAhead,
+            In_ObstacleClearance = User.ObstacleClearance,
+            In_GridCenter = Engine.Owner.Position,
+            In_GridSize = User.GridSize,
+            In_PerceptionRadius = User.PerceptionRadius,
+            In_SeparationRadius = User.SeparationRadius,
+            In_WeightSeparation = User.WeightSeparation,
+            In_WeightAlignment = User.WeightAlignment,
+            In_WeightCohesion = User.WeightCohesion,
+            In_CruiseVerticalScale = User.CruiseVerticalScale,
+        In_SchoolGuidance = User.SchoolGuidance,
+        In_DepthAmplitude = User.SchoolDepthAmplitude,
+        In_DepthPeriod = User.SchoolDepthPeriod,
+        In_SchoolAge = Emitter.Age,
+        In_MotionSeed = Emitter.SchoolMotionSeed,
+        In_SchoolOffset = Particles.SchoolOffset,
+        In_SchoolRadial = Particles.SchoolRadial,
+        In_SchoolId = Particles.SchoolId,
+            In_MaxSpeed = User.MaxSpeed,
+            In_MinSpeed = User.MinSpeed,
+            In_MaxForce = User.MaxForce,
+            In_MaxTurnRate = User.MaxTurnRate,
+            In_CollisionRadius = User.CollisionRadius,
+            In_BlindZoneDot = User.BlindZoneDot,
+            In_BlindAttenuation = User.BlindAttenuation,
+            In_AnchorPosition = Engine.Owner.Position,
+            In_BoundaryMode = User.BoundaryMode,
+            In_BoundaryRadius = User.BoundaryRadius,
+            In_BoundaryMargin = User.BoundaryMargin,
+            In_BoxShellStart = User.BoxShellStart,
+            In_BoundaryForce = User.BoundaryForce
+        );
+    }
+
+
+    SpriteRenderer Core
+    {
+        bIsEnabled = false;
+        Alignment = VelocityAligned;
+        FacingMode = FaceCamera;
+        Bind SpriteSize -> Particles.SpriteSize;
+        Bind Color -> Particles.Color;
+    }
+
+
+
+
+
+
+    MeshRenderer Arrows
+    {
+        bIsEnabled = true;
+        Meshes     = ["/Niagara/DefaultAssets/S_Arrow"];
+        FacingMode = Velocity;
+        Bind Color -> Particles.Color;
+        bOverrideMaterials = true;
+        OverrideMaterials  = ["/Game/Boids/Material/M_BoidsArrow"];
+    }
+}

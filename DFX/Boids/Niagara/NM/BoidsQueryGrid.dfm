@@ -31,10 +31,24 @@ Module(Name="Boids/Niagara/NM/BoidsQueryGrid", Root="Game")
         float   In_WeightSeparation = 1.6;
         float   In_WeightAlignment  = 1.0;
         float   In_WeightCohesion   = 0.8;
+        float   In_CruiseVerticalScale = 1.0;
+        float   In_SchoolGuidance = 0.0;
+        float   In_SchoolAge = 0.0;
+        Vector  In_SchoolOffset = (0.0, 0.0, 0.0);
         float   In_MaxSpeed         = 350.0;
         float   In_MinSpeed         = 120.0;
         float   In_MaxForce         = 800.0;
         float   In_MaxTurnRate      = 1.2;
+        float   In_CollisionRadius  = 24.0;
+        // 后方盲区（鱼群拉长机制，Couzin 模型）: 与自身朝向点积 < 该值的邻居对**对齐/聚合**衰减，
+        //   分离/碰撞仍然可见。鱼看不见正后方 → 只能追前面的尾流 → 群被拉成链而不是球。
+        //   衰减而非硬 0: 硬 0 时掉队者（邻居全在正后方）三规则全哑、直飞失联——微弱的后视
+        //   （0.1–0.2）就是它们回群的路。-1 = 关闭盲区，0 = 硬盲区。
+        float   In_BlindZoneDot     = -0.5;
+        float   In_BlindAttenuation = 0.15;
+        // In_CollisionRadius: 硬碰撞间距（cm），与邻居距离小于它时做**位置重叠分离**（各解一半），
+        //   这是与转向规则平行的兜底层——转向力（哪怕带 1/d 幅值）改变的是下一帧往哪飞，
+        //   管不住已经穿进去的间距；0 = 关闭。
         Vector  In_AnchorPosition   = (0.0, 0.0, 0.0);
         // 边界形状: 0 = Sphere（In_BoundaryRadius 生效）, 1 = Box（In_GridCenter/In_GridSize 生效）
         int     In_BoundaryMode     = 0;
@@ -58,8 +72,10 @@ Module(Name="Boids/Niagara/NM/BoidsQueryGrid", Root="Game")
         float3 SeparationAccum = float3(0.0, 0.0, 0.0);
         float3 AlignmentAccum  = float3(0.0, 0.0, 0.0);
         float3 CohesionAccum   = float3(0.0, 0.0, 0.0);
+        float3 CollisionAccum  = float3(0.0, 0.0, 0.0);
         int    NeighborCount   = 0;     // 整数计数: 只用于自检着色的图例（>= 4 判绿）
         float  NeighborWeight  = 0.0;   // 感知权重和: 三规则求平均用（软感知边界的权重）
+        float  FlockWeight     = 0.0;   // 盲区过滤后的权重和: 对齐/聚合求平均用（正后方的邻居不计入）
 
         const float SeparationRadiusSq = In_SeparationRadius * In_SeparationRadius;
 
@@ -76,6 +92,9 @@ Module(Name="Boids/Niagara/NM/BoidsQueryGrid", Root="Game")
         const float3 GridMin  = In_GridCenter - In_GridSize * 0.5;
         const float3 UnitPos  = (In_Position - GridMin) / CellSize;
         const int3   CellIndex = int3(floor(UnitPos));
+
+        // 盲区判定用的自身朝向: 静止（速度近 0）时退化为全向可见
+        const float3 Heading = In_Velocity / max(length(In_Velocity), 0.0001);
 
         for(int x = -1; x <= 1; x++)
         {
@@ -108,6 +127,20 @@ Module(Name="Boids/Niagara/NM/BoidsQueryGrid", Root="Game")
                             const float3 DeltaPosition = NeighborPosition - In_Position;
                             const float SqrdDistance = dot(DeltaPosition, DeltaPosition);
 
+                            // 硬碰撞: 重叠深度 = In_CollisionRadius − d，累加穿透向量（与感知/分离
+                            // 权重无关，转向管不到的间距由它兜底）。完全重合（d→0）方向无定义，
+                            // 由 1e-6 下限跳过——上一轮的 1/d 分离加权保证重叠前就有强推力，到不了这。
+                            if(In_CollisionRadius > 0.0 && SqrdDistance > 0.000001)
+                            {
+                                const float Distance = sqrt(SqrdDistance);
+
+                                if(Distance < In_CollisionRadius)
+                                {
+                                    CollisionAccum += (-DeltaPosition / Distance)
+                                                    * (In_CollisionRadius - Distance);
+                                }
+                            }
+
                             // 感知球（要求 CellSize ≥ PerceptionRadius，否则 27 格盖不满）。
                             // 边界不再硬切: 邻居穿过感知面时权重从 0 连续长起来，不会在那一帧产生
                             // "贡献从 0 突变成 1/N" 的方向跳变（issue #7 分析 1 第一条）。
@@ -119,19 +152,32 @@ Module(Name="Boids/Niagara/NM/BoidsQueryGrid", Root="Game")
 
                             NeighborCount++;
                             NeighborWeight += PerceptionWeight;
-                            CohesionAccum += NeighborPosition * PerceptionWeight;
+
+                            // 对齐/聚合对正后方的邻居衰减（不是置 0）: 前方的鱼几乎只被前方牵引
+                            // （追尾流 → 群拉长），掉队的鱼仍看得见身后的群（衰减后），慢慢回群；
+                            // 分离/碰撞在盲区内照常工作（防撞不管朝向）
+                            const float FlockAtten =
+                                dot(DeltaPosition / max(Distance, 0.0001), Heading) > In_BlindZoneDot
+                                    ? 1.0 : In_BlindAttenuation;
+
+                            FlockWeight     += PerceptionWeight * FlockAtten;
+                            CohesionAccum   += NeighborPosition * PerceptionWeight * FlockAtten;
 
                             float3 NeighborVelocity;
                             bool bNeighborVelocityValid;
                             AttributeReader.GetVectorByIndex<Attribute="Velocity">(NeighborIndex, bNeighborVelocityValid, NeighborVelocity);
 
-                            if(bNeighborVelocityValid) AlignmentAccum += NeighborVelocity * PerceptionWeight;
+                            if(bNeighborVelocityValid) AlignmentAccum += NeighborVelocity * PerceptionWeight * FlockAtten;
 
-                            // 分离：近邻按线性衰减反向推开（只累加方向，最后再归一化）
+                            // 分离: 近邻按 1/d 加权反向推开（越近推得越狠，重叠越深压迫力越强），
+                            // 外层 (1-d/R) 包络保证在分离半径处平滑归零，In_SeparationRadius/d 把
+                            // "距分离半径一半 = 2 倍推力"标定成无量纲权重。此累加量不再只当方向用:
+                            // 合成处用它的长度决定分离相对三规则的幅值（见下）。
                             if(SqrdDistance > 0.0001 && SqrdDistance < SeparationRadiusSq)
                             {
                                 SeparationAccum += (-DeltaPosition / Distance)
                                                  * (1.0 - Distance / In_SeparationRadius)
+                                                 * (In_SeparationRadius / max(Distance, 1.0))
                                                  * PerceptionWeight;
                             }
                         }
@@ -143,35 +189,81 @@ Module(Name="Boids/Niagara/NM/BoidsQueryGrid", Root="Game")
 #endif
 
         // ==== 三规则合成转向方向 ====
-        // 三个方向都先归一化再加权，否则"最近的邻居"会独占权重，群体会碎成小团
-        float3 SteerDirection = float3(0.0, 0.0, 0.0);
+        // 对齐/聚合先归一化再加权（否则"最近的邻居"独占权重，群体碎成小团）；
+        // 分离不再归一化死——带 1/d 幅值，近距离时它的合成幅值远大于单位向量（见下），止住聚坨重叠
+        float3 CruiseDirection = float3(0.0, 0.0, 0.0);
+        float3 SeparationDir = float3(0.0, 0.0, 0.0);
+        float TargetSpeed = In_MaxSpeed;
 
         // 没有邻居 = 保持当前速度直飞（issue #7）: 旧实现把期望速度算成 0，等于全速刹车到
         // In_MinSpeed，速度在 80↔300 之间脉动，而箭头长度正比于速度 → 屏幕上就是箭头忽长忽短
         float3 NewVelocity = In_Velocity;
 
-        if(NeighborWeight > 0.0001)
+        if(FlockWeight > 0.0001)
         {
-            const float InvCount = 1.0 / NeighborWeight;
+            const float InvCount = 1.0 / FlockWeight;
             const float3 FlockCenter = CohesionAccum * InvCount;
             const float3 AverageVelocity = AlignmentAccum * InvCount;
 
             const float3 ToCenter = FlockCenter - In_Position;
 
-            // 分离累加量趋近 0 时（近邻很少、或近邻近似对称相消），它的方向由浮点噪声与邻居
-            // 顺序决定，而它的权重恰是三项里最大的 → 用"一个邻居满推力的 5%"做死区、0.05→0.5
-            // 线性淡入，让它不可信时闭嘴；淡入本身连续，死区边界不会变成新的跳变
+            // 死区照旧: 累加量趋近 0 时（近邻近似对称相消、或浮点噪声级）方向不可信，闭嘴 + 淡入，
+            // 淡入本身连续，死区边界不会变成新的跳变。
+            // 幅值增强: 分离不再归一化成单位方向——方向取累加量单位向量，幅值 = (1 + min(SepLen, 2))，
+            // 稀疏时（单个近邻 SepLen≈1）约 2 倍单位向量，拥挤时（SepLen ≥ 2）顶到 3 倍，
+            // × 权重 1.9 后合成时远压过聚合（0.5）/对齐（0.7），这是止住"越聚越紧直到重叠"的关键。
             const float SepLen = length(SeparationAccum);
-            const float3 SeparationDir = SeparationAccum * (saturate((SepLen - 0.05) / 0.45) / max(SepLen, 0.0001));
+            const float SepFade = saturate((SepLen - 0.05) / 0.45);
+            SeparationDir = (SeparationAccum / max(SepLen, 0.0001))
+                                       * SepFade * (1.0 + min(SepLen, 2.0));
             const float3 AlignmentDir  = AverageVelocity / max(length(AverageVelocity), 0.0001);
             const float3 CohesionDir   = ToCenter / max(length(ToCenter), 0.0001);
 
-            SteerDirection = SeparationDir * In_WeightSeparation
-                           + AlignmentDir  * In_WeightAlignment
-                           + CohesionDir   * In_WeightCohesion;
+            CruiseDirection = AlignmentDir * In_WeightAlignment + CohesionDir * In_WeightCohesion;
+            // 巡游俯仰在期望方向上衰减，实际速度仍经原有的转向积分；避让保留完整三维分量。
+            CruiseDirection.z *= saturate(In_CruiseVerticalScale);
+        }
 
+        if(In_SchoolGuidance > 0.0)
+        {
+            // 以活动边界缩放水平椭圆。前后相位取自出生纵深，鱼头先过弯、鱼尾稍后经过。
+            float2 halfExtent = (In_BoundaryMode == 0)
+                ? float2(In_BoundaryRadius, In_BoundaryRadius)
+                : 0.5 * In_GridSize.xy * clamp(In_BoundaryMargin, 0.1, 1.0);
+            float2 axes = max(float2(1.0, 1.0), halfExtent * float2(0.68, 0.52));
+            float omega = 0.72 * In_MaxSpeed / max(axes.x, axes.y);
+            float phase = max(0.0, In_SchoolAge) * omega;
+            float fishPhase = phase + clamp(In_SchoolOffset.x / axes.x, -1.0, 1.0);
+            float2 arc = float2(sin(fishPhase), -cos(fishPhase));
+            float2 tangent = axes * float2(-arc.y, arc.x);
+            float2 forward = tangent / max(length(tangent), 0.0001);
+            float2 left = float2(-forward.y, forward.x);
+
+            // 起游时路线经过出生区，随后平滑移至边界中心。每条鱼保留横向、深度间距。
+            float entry = exp(-0.5 * phase * phase);
+            float2 route = axes * arc + float2(0.0, axes.y * entry);
+            float2 lateral = left * clamp(In_SchoolOffset.y, -0.45 * axes.y, 0.45 * axes.y);
+            float3 offset = In_GridCenter - In_Position + float3(route + lateral, In_SchoolOffset.z);
+            float distanceToRoute = length(offset);
+            float perception = max(In_PerceptionRadius, 1.0);
+            float regroup = smoothstep(0.4 * perception, 2.0 * perception, distanceToRoute);
+            // 队内留出活动空间；远离队伍时即使附近仍有同伴也会追赶，巡游预留了速度余量。
+            float3 travel = float3(omega * (tangent - float2(0.0, axes.y * phase * entry)), 0.0);
+            float3 catchup = offset * (0.85 * regroup);
+            catchup.z *= saturate(In_CruiseVerticalScale);
+            float3 guide = travel + catchup;
+            float guideSpeed = length(guide);
+            float influence = saturate(In_SchoolGuidance) * lerp(0.62, 1.0, regroup);
+            CruiseDirection = lerp(CruiseDirection, guide / max(guideSpeed, 0.0001)
+                                   * max(1.0, In_WeightAlignment + In_WeightCohesion), influence);
+            TargetSpeed = lerp(In_MaxSpeed, clamp(guideSpeed, In_MinSpeed, In_MaxSpeed), saturate(In_SchoolGuidance));
+        }
+
+        if(FlockWeight > 0.0001 || In_SchoolGuidance > 0.0)
+        {
+            float3 SteerDirection = CruiseDirection + SeparationDir * In_WeightSeparation;
             // Reynolds steer：期望速度 − 当前速度
-            const float3 DesiredVelocity = SteerDirection / max(length(SteerDirection), 0.0001) * In_MaxSpeed;
+            const float3 DesiredVelocity = SteerDirection / max(length(SteerDirection), 0.0001) * TargetSpeed;
             float3 SteeringForce = DesiredVelocity - In_Velocity;
             const float SteerMagnitude = length(SteeringForce);
 
@@ -273,6 +365,21 @@ Module(Name="Boids/Niagara/NM/BoidsQueryGrid", Root="Game")
         {
             const float ClampedSpeed = min(max(Speed, In_MinSpeed), In_MaxSpeed);
             NewVelocity = NewVelocity / Speed * ClampedSpeed;
+        }
+
+        // ==== 硬碰撞解算: 位置重叠分离 ====
+        // 这是**位置修正**不是速度积分（Stage 在引擎积分之后运行，写速度不积分位置，
+        // 这里直接挪位置也不经过积分器），与"Stage 只写 Velocity"的规则不冲突——那条规则
+        // 禁止的是用速度二次积分位置。各解一半（0.5）+ 单帧最多解算半个碰撞半径，
+        // 深堆叠几帧内收敛、不会单帧弹开；不受 MaxTurnRate/速度带约束（间距问题不是转向问题）。
+        if(In_CollisionRadius > 0.0)
+        {
+            const float CorrLen = length(CollisionAccum);
+
+            if(CorrLen > 0.0001)
+            {
+                Particles.Position += CollisionAccum * (0.5 * min(1.0, In_CollisionRadius / CorrLen));
+            }
         }
 
         // ==== 写回 ====

@@ -61,8 +61,7 @@ pwsh -File Plugins/DreamFX/.skill/dfx.ps1 build -All -Force -Engine 'C:\Program 
 
 - **`DFX/`** —— 特效的**文本源**，要改特效改这里，分 `Boids` / `NeighborGrid3D` / `Samples` / `Shared` 四组。
   规矩：源文件放哪资产就建在哪（`Name=` 就是资产路径去掉 `/Game/`）。
-- **`DShader/`** —— 材质文本源与自渲染通道注册表：目前只有 DreamShader 生成的空槽文件，
-  工程还没写材质文本，`Content/` 里的材质都是编辑器资产。
+- **`DreamSource/Shader/`** —— Boids 和 Scan 的 DreamShader 材质、材质函数与实例源码。
 - **`Plugins/`** —— `DreamFX`（特效语言，构建脚本 `.skill/dfx.ps1`）、`DreamShader`（材质语言）、
   `UE_MCP_Bridge`（让 AI 直接操作编辑器的桥）；前两个是 git 子模块。配套技能说明在 `.agents/skills/`。
 - **`Source/`** —— C++ 游戏模块空壳；**`Config/`** —— DX12 + SM6、Lumen 与光追、默认关卡等 `.ini`。

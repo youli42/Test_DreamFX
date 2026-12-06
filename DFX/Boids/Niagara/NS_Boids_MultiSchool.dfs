@@ -1,0 +1,85 @@
+System(Name="Boids/Niagara/NS_Boids_MultiSchool", Root="Game")
+{
+    Settings = {
+        WarmupTime = 0;
+        FixedTickDelta = false;
+        FixedTickDeltaTime = 0.01667;
+    }
+
+    Properties = {
+        // 分组会写入资产的用户参数层级（Details 面板按此分组排序）；参数名是稳定键，勿改名。
+        Group("邻域网格") {
+            int    CellsX       = 16                       [ Description="网格 X 轴单元数；硬约束: CellsX ≤ GridSize.x / PerceptionRadius" ];
+            int    CellsY       = 16                       [ Description="网格 Y 轴单元数；硬约束: CellsY ≤ GridSize.y / PerceptionRadius" ];
+            int    CellsZ       = 16                       [ Description="网格 Z 轴单元数；硬约束: CellsZ ≤ GridSize.z / PerceptionRadius" ];
+            Vector GridSize     = (3000.0, 3000.0, 3000.0) [ Description="网格世界尺寸（cm）；CellSize = GridSize / Cells，必须 ≥ PerceptionRadius" ];
+            int    MaxNeighbors = 64                       [ Description="每格最多记录邻居数（MaxNeighborsPerCell）；占用超限时调试网格变红" ];
+        }
+
+        Group("群体") {
+            int SchoolCount = 5 [ Description="群数（1–6）。五群时前两群各占六份，后三群各占一份；其他群数均分。改动后重启模拟。" ];
+            float SchoolGuidance = 0.85 [ Description="回到本群巡游队伍的强度，0–1。" ];
+            float SchoolDepthAmplitude = 470.0 [ Description="各群巡游相对出生水层的升沉幅度上限（cm），0 恢复水平路线。幅度受空间和巡游速度约束。" ];
+            float SchoolDepthPeriod = 46.0 [ Description="平均升沉周期（秒）；各群有独立的速度、相位和幅度变化。" ];
+            int   Count       = 900   [ Description="boid 数量（一次 burst；用 burst 而非 SpawnRate 以固定规模）" ];
+            float SpawnRadius = 375.0 [ Description="出生椭球长半轴（cm），宽、高半轴分别为其 0.60、0.35 倍" ];
+        }
+
+        Group("感知") {
+            float PerceptionRadius = 180.0 [ Description="感知半径 R（cm）；必须 ≤ GridSize/Cells（默认 187.5 cm），否则 27 邻格漏邻居" ];
+            float SeparationRadius = 40.0 [ Description="分离半径 Rsep（cm），约 0.35×R" ];
+            float BlindZoneDot = -0.5     [ Description="后方盲区（对齐/聚合衰减）：邻居方向与自身朝向的点积小于该值即受衰减（分离/碰撞照常）。-0.5 ≈ 正后方 120° 锥——鱼追尾流群被拉长；-1 = 关闭（球形团），0 = 硬盲区" ];
+            float BlindAttenuation = 0.25 [ Description="盲区内对齐/聚合的贡献倍率：0 = 硬盲区（掉队者三规则全哑、直飞失联），0.1–0.3 = 微弱后视让掉队者回群（越大链越短越好调头）；1 = 无盲区" ];
+        }
+
+        Group("行为权重") {
+            float WeightSeparation = 2.0 [ Description="分离权重" ];
+            float WeightAlignment  = 2.2 [ Description="对齐权重——鱼群拉长靠它：强对齐让全群同向流动" ];
+            float WeightCohesion   = 0.6 [ Description="聚合权重——调低防抱团成球；靠盲区维持群体不散" ];
+        }
+
+        Group("场景避障") {
+            float ObstacleLookAhead = 390.0 [ Description="沿速度方向预查场景碰撞的距离（cm）。0 关闭场景避障。" ];
+            float ObstacleClearance = 95.0 [ Description="鱼开始绕开障碍物的表面距离（cm）。" ];
+        }
+
+        Group("运动限制") {
+            float CruiseVerticalScale = 0.25 [ Description="巡游对齐与聚合的垂直分量倍率；越低越趋向水平，1 为原三维转向。碰撞和分离仍可上下避让。" ];
+            float MaxSpeed = 180.0 [ Description="最高速度（cm/s），必须 < SolveForcesAndVelocity 的 SpeedLimit(500)。游得快群才拉得长" ];
+            float MinSpeed = 60.0 [ Description="最低速度（cm/s）；若起步抖动明显，先设为 0，稳定后再抬" ];
+            float MaxForce = 500.0 [ Description="最大转向加速度（cm/s²）；速度提到 260 后转向力可到 2×MaxSpeed=520，此闸门开始参与截断——留 500 兜底，真正限转向的仍是 MaxTurnRate" ];
+            float MaxTurnRate = 1.5 [ Description="最大转向角速度（rad/s）：速度方向每帧最多朝期望方向转 MaxTurnRate × dt，抑制朝向抖动的主闸门。调头半径 = MaxSpeed/MaxTurnRate，长链鱼群要在盒子里 U 形回转全靠它；边界回收力不受它限制" ];
+            float CollisionRadius = 24.0 [ Description="硬碰撞间距（cm）：与邻居距离小于它时直接做位置重叠分离（各解一半、单帧最多解算半个该值，不受 MaxTurnRate/速度带约束），防止聚坨到完全重叠；0 = 关闭" ];
+        }
+
+        Group("边界回收") {
+            int   BoundaryMode   = 1      [ Description="边界形状：0 = Sphere（球，半径 = BoundaryRadius），1 = Box（与邻域网格同尺寸/同中心/同朝向的轴对齐长方体，逐轴半边长 = GridSize/2 × BoundaryMargin）" ];
+            float BoundaryRadius = 1500.0 [ Description="球边界半径（cm）：回收从 BoxShellStart × 该值 起连续加压，到该值处压力满格。仅 BoundaryMode = 0（Sphere）生效；Box 模式下形状由 GridSize 与 BoundaryMargin 决定，本参数不生效" ];
+            float BoundaryMargin = 0.85   [ Description="Box 边界内缩系数（0.1–1）：半边长 = GridSize/2 × 该值。半边长要明显大于链长，否则长链在盒里调不了头、变成上下弹的驻波；< 1 留越冲余量，别取 1" ];
+            float BoxShellStart  = 0.85   [ Description="软边界起点（× 边界半径 / × Box 半边长，0.05–0.95）：越小则回收越早、群体被压得越紧。两种形状都生效" ];
+            float BoundaryForce  = 900.0 [ Description="边界回收力强度（cm/s²）" ];
+        }
+    }
+
+    SystemSpawn = {
+        DI<NeighborGrid3D> System.MyNeighborGrid3D = "{\"MaxNeighborsPerCell\":20,\"ClearBeforeNonIterationStage\":true,\"NumCells\":{\"x\":40,\"y\":40,\"z\":40},\"CellSize\":100,\"NumCellsMaxAxis\":40,\"SetResolutionMethod\":\"CellSize\",\"WorldBBoxSize\":{\"x\":4000,\"y\":4000,\"z\":4000}}";
+        /Game/Boids/Niagara/NM/BoidsInitializeGrid(
+            GridIn = System.MyNeighborGrid3D,
+            MaxNeighborsPerCell = User.MaxNeighbors,
+            NumCellsX = User.CellsX,
+            NumCellsY = User.CellsY,
+            NumCellsZ = User.CellsZ
+        );
+    }
+
+    SystemUpdate = {
+        SystemState(
+            InactiveResponse = Complete,
+            LoopBehavior = Infinite,
+            RecalculateDurationEachLoop = false,
+            UseLoopDelay = false
+        );
+    }
+
+    Emitter MultiSchool from "./NE/BoidsMultiSchool" { }
+}

@@ -8,10 +8,10 @@
 			"pipeline": "/Game/ScreenSpaceFluid/Passes/CP_FluidSurface.CP_FluidSurface",
 			"pass": "TransportVelocity",
 			"kind": "fullscreen",
-			"source": "DShader/ScreenSpaceFluid/Passes/CP_FluidSurface.dsp",
-			"shader": "DShader/ScreenSpaceFluid/Passes/CP_FluidSurface.dsp",
+			"source": "DreamSource/Shader/ScreenSpaceFluid/Passes/CP_FluidSurface.dsp",
+			"shader": "DreamSource/Shader/ScreenSpaceFluid/Passes/CP_FluidSurface.dsp",
 			"entry": "DreamPassMainPS",
-			"hash": "F690FB40066AAEC8848B618430DCD8C3BEBD9547",
+			"hash": "D03A73D3F8434E3C119CF5398614C8831C649E17",
 			"formats": [
 				"PCD3D_SM5",
 				"PCD3D_SM6"
@@ -26,10 +26,10 @@
 			"pipeline": "/Game/ScreenSpaceFluid/Passes/CP_FluidSurface.CP_FluidSurface",
 			"pass": "TransportDye",
 			"kind": "fullscreen",
-			"source": "DShader/ScreenSpaceFluid/Passes/CP_FluidSurface.dsp",
-			"shader": "DShader/ScreenSpaceFluid/Passes/CP_FluidSurface.dsp",
+			"source": "DreamSource/Shader/ScreenSpaceFluid/Passes/CP_FluidSurface.dsp",
+			"shader": "DreamSource/Shader/ScreenSpaceFluid/Passes/CP_FluidSurface.dsp",
 			"entry": "DreamPassMainPS",
-			"hash": "888CECBED8C8AE7C83986FB7F19C020FFD6867C0",
+			"hash": "2C5C08019A12F5AEBAE8D825B680FA0A3AA00BD8",
 			"formats": [
 				"PCD3D_SM5",
 				"PCD3D_SM6"
@@ -44,10 +44,10 @@
 			"pipeline": "/Game/ScreenSpaceFluid/Passes/CP_FluidSurface.CP_FluidSurface",
 			"pass": "CompositeMist",
 			"kind": "fullscreen",
-			"source": "DShader/ScreenSpaceFluid/Passes/CP_FluidSurface.dsp",
-			"shader": "DShader/ScreenSpaceFluid/Passes/CP_FluidSurface.dsp",
+			"source": "DreamSource/Shader/ScreenSpaceFluid/Passes/CP_FluidSurface.dsp",
+			"shader": "DreamSource/Shader/ScreenSpaceFluid/Passes/CP_FluidSurface.dsp",
 			"entry": "DreamPassMainPS",
-			"hash": "21517AA2160D81070B2972FD65697829FAB7708E",
+			"hash": "BBB0180087DC938B9DE47673F9C09B4ACA698119",
 			"formats": [
 				"PCD3D_SM5",
 				"PCD3D_SM6"
@@ -62,10 +62,10 @@
 			"pipeline": "/Game/ScreenSpaceFluid/Passes/CP_FluidSurface.CP_FluidSurface",
 			"pass": "RefractSilhouette",
 			"kind": "fullscreen",
-			"source": "DShader/ScreenSpaceFluid/Passes/CP_FluidSurface.dsp",
-			"shader": "DShader/ScreenSpaceFluid/Passes/CP_FluidSurface.dsp",
+			"source": "DreamSource/Shader/ScreenSpaceFluid/Passes/CP_FluidSurface.dsp",
+			"shader": "DreamSource/Shader/ScreenSpaceFluid/Passes/CP_FluidSurface.dsp",
 			"entry": "DreamPassMainPS",
-			"hash": "FB697ECFC5A14C8D4A25B928C0290865A851BF75",
+			"hash": "CB171B1409FB73A52D675156A0166BAADD56A837",
 			"formats": [
 				"PCD3D_SM5",
 				"PCD3D_SM6"

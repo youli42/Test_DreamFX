@@ -16,6 +16,6 @@
 pwsh -NoProfile -File Plugins/DreamShader/.skill/dsc.ps1 compile -All -Engine 'C:/Program Files/Epic Games/UE_5.8'
 ```
 
-扫描源位于 `DShader/Scan`。材质、函数和实例生成到原来的 `/Game/Scan` 和 `/Game/Base/Material/MF` 路径，原有 Niagara 和蓝图引用可直接解析。曲线、曲线图集、参数集合和游戏逻辑继续使用原生 Unreal 资产。
+扫描源位于 `DreamSource/Shader/Scan`。材质、函数和实例生成到原来的 `/Game/Scan` 和 `/Game/Base/Material/MF` 路径，原有 Niagara 和蓝图引用可直接解析。曲线、曲线图集、参数集合和游戏逻辑继续使用原生 Unreal 资产。
 
 当前 DreamFX 导出器会写出 `NPC.NPC_Scan_Parameter.*` 链接，但构建器会以 `DFX4007` 拒绝该命名空间。因此保留原生 `NS_Scan_Grid` 和它的内嵌模块，以维持扫描控制器到 GPU 网格的参数绑定。
