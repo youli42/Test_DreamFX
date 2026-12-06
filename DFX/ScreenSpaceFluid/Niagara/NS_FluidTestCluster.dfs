@@ -1,0 +1,24 @@
+// Narrow injection marks feed the screen-space velocity and dye fields.
+System(Name="ScreenSpaceFluid/Niagara/NS_FluidTestCluster")
+{
+    Emitter InkSources
+    {
+        Settings = { SimTarget = CPU; LocalSpace = true; Determinism = true; RandomSeed = 73; }
+        EmitterUpdate = {
+            EmitterState(LifeCycleMode = Self, LoopBehavior = Once, InactiveResponse = Complete);
+            SpawnBurst_Instantaneous(SpawnCount = 7);
+        }
+        ParticleSpawn = {
+            Spawn/Location/V2/SphereLocation(SphereRadius = 25.0);
+            Vector Particles.RestOffset = hlsl { Particles.Position };
+            Vector Particles.Scale = (0.042, 0.09, 0.024);
+        }
+        ParticleUpdate = {
+            // The flat ends of the sweep leave a stationary source and a moving wake.
+            Position Particles.Position = hlsl {
+                Particles.RestOffset + float3(0, 43.0 * clamp(1.65 * sin(Engine.Time * 0.91 + Engine.Owner.Position.y*.012), -1.0, 1.0), 0)
+            };
+        }
+        MeshRenderer InkMarks { Meshes = ["/Engine/BasicShapes/Sphere"]; }
+    }
+}

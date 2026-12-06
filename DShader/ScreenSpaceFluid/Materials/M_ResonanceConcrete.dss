@@ -1,0 +1,15 @@
+#pragma material(Domain = Surface, ShadingModel = DefaultLit, BlendMode = Opaque)
+
+// Board-formed concrete. World coordinates keep the scale consistent on the
+// floor, the occlusion column and the much wider backdrop.
+export void M_ResonanceConcrete(inout material m)
+{
+    float3 p = UE.WorldPosition().XYZ;
+    float3 n = abs(UE.VertexNormalWS());
+    float2 panel = float2(p.y + p.x*n.y, p.z + p.x*n.z);
+    float2 cell = abs(frac(panel / float2(145.0,82.0) + 0.5) - 0.5);
+    float seam = smoothstep(0.002,0.012,min(cell.x,cell.y));
+    float grain = sin(panel.y*2.4 + sin(panel.x*.17)) * sin(panel.x*.55 + panel.y);
+    m.BaseColor = float3(.075,.081,.087) * ((.6+.4*seam) + .048*grain);
+    m.Roughness = .69 + .09*grain;
+}

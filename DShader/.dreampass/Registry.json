@@ -1,0 +1,79 @@
+{
+	"schema": "dreamshader-pass-registry",
+	"version": 1,
+	"compute": [],
+	"pixel": [
+		{
+			"slot": 0,
+			"pipeline": "/Game/ScreenSpaceFluid/Passes/CP_FluidSurface.CP_FluidSurface",
+			"pass": "TransportVelocity",
+			"kind": "fullscreen",
+			"source": "DShader/ScreenSpaceFluid/Passes/CP_FluidSurface.dsp",
+			"shader": "DShader/ScreenSpaceFluid/Passes/CP_FluidSurface.dsp",
+			"entry": "DreamPassMainPS",
+			"hash": "F690FB40066AAEC8848B618430DCD8C3BEBD9547",
+			"formats": [
+				"PCD3D_SM5",
+				"PCD3D_SM6"
+			],
+			"files": [
+				"CP_FluidSurface.TransportVelocity.usf"
+			],
+			"section": "#if DP_SLOT == 0\n#define DP_SLOT_DEFINED 1\n// CP_FluidSurface.TransportVelocity -- CP_FluidSurface.dsp (inline HLSL)\n#define OldFlow DP_Input0\n#define OldFlowSize DP_InputSize[0]\n#define OldFlowUVRect DP_InputUVRect[0]\n#define FlowOutSize DP_OutputSize[0]\n#include \"/DreamPassUser/Slots/P00/CP_FluidSurface.TransportVelocity.usf\"\n#undef OldFlow\n#undef OldFlowSize\n#undef OldFlowUVRect\n#undef FlowOutSize\n#endif\n"
+		},
+		{
+			"slot": 1,
+			"pipeline": "/Game/ScreenSpaceFluid/Passes/CP_FluidSurface.CP_FluidSurface",
+			"pass": "TransportDye",
+			"kind": "fullscreen",
+			"source": "DShader/ScreenSpaceFluid/Passes/CP_FluidSurface.dsp",
+			"shader": "DShader/ScreenSpaceFluid/Passes/CP_FluidSurface.dsp",
+			"entry": "DreamPassMainPS",
+			"hash": "888CECBED8C8AE7C83986FB7F19C020FFD6867C0",
+			"formats": [
+				"PCD3D_SM5",
+				"PCD3D_SM6"
+			],
+			"files": [
+				"CP_FluidSurface.TransportDye.usf"
+			],
+			"section": "#if DP_SLOT == 1\n#define DP_SLOT_DEFINED 1\n// CP_FluidSurface.TransportDye -- CP_FluidSurface.dsp (inline HLSL)\n#define OldInk DP_Input0\n#define OldInkSize DP_InputSize[0]\n#define OldInkUVRect DP_InputUVRect[0]\n#define CurrentFlow DP_Input1\n#define CurrentFlowSize DP_InputSize[1]\n#define CurrentFlowUVRect DP_InputUVRect[1]\n#define InkOutSize DP_OutputSize[0]\n#define SourceOutSize DP_OutputSize[1]\n#define Rate (DP_Params[0].x)\n#define Lifetime (DP_Params[0].y)\n#include \"/DreamPassUser/Slots/P01/CP_FluidSurface.TransportDye.usf\"\n#undef OldInk\n#undef OldInkSize\n#undef OldInkUVRect\n#undef CurrentFlow\n#undef CurrentFlowSize\n#undef CurrentFlowUVRect\n#undef InkOutSize\n#undef SourceOutSize\n#undef Rate\n#undef Lifetime\n#endif\n"
+		},
+		{
+			"slot": 2,
+			"pipeline": "/Game/ScreenSpaceFluid/Passes/CP_FluidSurface.CP_FluidSurface",
+			"pass": "CompositeMist",
+			"kind": "fullscreen",
+			"source": "DShader/ScreenSpaceFluid/Passes/CP_FluidSurface.dsp",
+			"shader": "DShader/ScreenSpaceFluid/Passes/CP_FluidSurface.dsp",
+			"entry": "DreamPassMainPS",
+			"hash": "21517AA2160D81070B2972FD65697829FAB7708E",
+			"formats": [
+				"PCD3D_SM5",
+				"PCD3D_SM6"
+			],
+			"files": [
+				"CP_FluidSurface.CompositeMist.usf"
+			],
+			"section": "#if DP_SLOT == 2\n#define DP_SLOT_DEFINED 1\n// CP_FluidSurface.CompositeMist -- CP_FluidSurface.dsp (inline HLSL)\n#define Backdrop DP_Input0\n#define BackdropSize DP_InputSize[0]\n#define BackdropUVRect DP_InputUVRect[0]\n#define Density DP_Input1\n#define DensitySize DP_InputSize[1]\n#define DensityUVRect DP_InputUVRect[1]\n#define Drift DP_Input2\n#define DriftSize DP_InputSize[2]\n#define DriftUVRect DP_InputUVRect[2]\n#define ResultSize DP_OutputSize[0]\n#define Bend (DP_Params[0].x)\n#define BlurWidth (DP_Params[0].y)\n#include \"/DreamPassUser/Slots/P02/CP_FluidSurface.CompositeMist.usf\"\n#undef Backdrop\n#undef BackdropSize\n#undef BackdropUVRect\n#undef Density\n#undef DensitySize\n#undef DensityUVRect\n#undef Drift\n#undef DriftSize\n#undef DriftUVRect\n#undef ResultSize\n#undef Bend\n#undef BlurWidth\n#endif\n"
+		},
+		{
+			"slot": 3,
+			"pipeline": "/Game/ScreenSpaceFluid/Passes/CP_FluidSurface.CP_FluidSurface",
+			"pass": "RefractSilhouette",
+			"kind": "fullscreen",
+			"source": "DShader/ScreenSpaceFluid/Passes/CP_FluidSurface.dsp",
+			"shader": "DShader/ScreenSpaceFluid/Passes/CP_FluidSurface.dsp",
+			"entry": "DreamPassMainPS",
+			"hash": "FB697ECFC5A14C8D4A25B928C0290865A851BF75",
+			"formats": [
+				"PCD3D_SM5",
+				"PCD3D_SM6"
+			],
+			"files": [
+				"CP_FluidSurface.RefractSilhouette.usf"
+			],
+			"section": "#if DP_SLOT == 3\n#define DP_SLOT_DEFINED 1\n// CP_FluidSurface.RefractSilhouette -- CP_FluidSurface.dsp (inline HLSL)\n#define LitMist DP_Input0\n#define LitMistSize DP_InputSize[0]\n#define LitMistUVRect DP_InputUVRect[0]\n#define TaggedZ DP_Input1\n#define TaggedZSize DP_InputSize[1]\n#define TaggedZUVRect DP_InputUVRect[1]\n#define EdgeFlow DP_Input2\n#define EdgeFlowSize DP_InputSize[2]\n#define EdgeFlowUVRect DP_InputUVRect[2]\n#define WarpedColorSize DP_OutputSize[0]\n#define Pixels1080 (DP_Params[0].x)\n#include \"/DreamPassUser/Slots/P03/CP_FluidSurface.RefractSilhouette.usf\"\n#undef LitMist\n#undef LitMistSize\n#undef LitMistUVRect\n#undef TaggedZ\n#undef TaggedZSize\n#undef TaggedZUVRect\n#undef EdgeFlow\n#undef EdgeFlowSize\n#undef EdgeFlowUVRect\n#undef WarpedColorSize\n#undef Pixels1080\n#endif\n"
+		}
+	]
+}

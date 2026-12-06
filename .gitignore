@@ -69,6 +69,7 @@ ue-mcp.local.yml
 
 # Dream Shader/FX 文件
 !/DShader/**/*.ds*
+!/DShader/.dreampass/**
 !/DFX/**/*
 # 生成的模块索引（dfx.ps1 index 可随时重建）
 DFX/.dfx-index.json*
@@ -80,6 +81,9 @@ DFX/DreamFX.code-workspace
 /Content/NeighborGrid3D/NS/Scripts/
 /Content/Shared/NeighborGrid/Scripts/
 /Content/Samples/Niagara/*.uasset
+/Content/ScreenSpaceFluid/Niagara/NS_FluidTestCluster.uasset
+/Content/ScreenSpaceFluid/Passes/CP_FluidSurface.uasset
+/Content/ScreenSpaceFluid/Materials/M_ResonanceConcrete.uasset
 /Content/Boids/Niagara/
 /Content/Boids/Material/
 # 扫描特效的 DreamShader 构建产物（源文件在 DShader/Scan）
