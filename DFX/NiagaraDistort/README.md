@@ -1,18 +1,18 @@
 # Niagara 扰动后处理（Distort Glitch）
 
-角色身上的"闪烁失真"效果：一块 Niagara 面片贴在角色前面，用后处理材质按**自定义深度模板**把角色抠成遮罩，
-再对**屏幕空间的颜色采样 UV** 做扰动。模型一动不动，变的只有采样位置。
+角色身上的故障失真效果：Niagara 面片在角色前方用**自定义深度模板**限定范围，再分块偏移**屏幕颜色采样 UV**。角色网格保持原来的姿势。
 
-- 参考：B 站《Niagara 扰动后处理材质》（BV19J1tzAERt，UP 雨寒第九技能，6P），这里是它的 DreamShader + DreamFX 等价实现。
-- 不用任何贴图素材：扰动场是材质里程序化算的值噪声，没有二进制资产、没有 LFS。
+- 参考 B 站《Niagara 扰动后处理材质》（BV19J1tzAERt，UP 雨寒第九技能）。
+- 扰动用面片 UV 生成两层独立流动的矩形块和横向条带，可直接从 DreamShader 源码重建。演示关卡通过 Git LFS 管理。
 
 ## 结构
 
 ```
 角色 --(自定义深度模板=1)--> 遮罩
-面片 NS_DistortGlitch --(盖住角色)--> 后处理材质 M_Distort_Sprite
-                                       ├─ 屏幕 UV + 扰动  →  SceneColor(UV)          // 屏幕颜色
-                                       ├─ 遮罩 = max( stencil(UV), stencil(扰动后 UV) )  // 补洞
+面片 NS_DistortGlitch --(盖住角色)--> 半透明材质 M_Distort_Sprite
+                                       ├─ 面片 UV → 两层块状位移 → 三档 SceneColor 采样
+                                       ├─ 比较 CustomDepth 与 SceneDepth，遮挡目标和偏移碎块
+                                       ├─ 可见的原始模板与红通道模板取并集，红蓝交集控制三色调
                                        └─ 闪帧 / 色散 / 三色调 / 马赛克 / 颗粒 / 扫描线
 ```
 
@@ -21,7 +21,7 @@
 | 源 | 产物 | 作用 |
 | :-- | :-- | :-- |
 | `DreamSource/Shader/NiagaraDistort/Material/MF/MF_Distort_StencilMask.dss` | `/Game/NiagaraDistort/Material/MF/MF_Distort_StencilMask` | 按 UV 取 CustomStencil 与模板值比较出遮罩 |
-| `DreamSource/Shader/NiagaraDistort/Material/MF/MF_Distort_UVOffset.dss` | `/Game/NiagaraDistort/Material/MF/MF_Distort_UVOffset` | 两层值噪声合成 RG 偏移 |
+| `DreamSource/Shader/NiagaraDistort/Material/MF/MF_Distort_UVOffset.dss` | `/Game/NiagaraDistort/Material/MF/MF_Distort_UVOffset` | 生成错列矩形块和横向条带的 RG 偏移 |
 | `DreamSource/Shader/NiagaraDistort/Material/M_Distort_Sprite.dss` | `/Game/NiagaraDistort/Material/M_Distort_Sprite` | 主材质（Surface / Translucent / Unlit / NiagaraSprite） |
 | `DreamSource/Shader/NiagaraDistort/Material/MI/MI_Distort_Sprite_Default.dsi` | `/Game/NiagaraDistort/Material/MI/MI_Distort_Sprite_Default` | 默认口味的实例，面片绑的就是它 |
 | `DreamSource/Shader/NiagaraDistort/Material/M_Distort_DemoSurface.dss` | `/Game/NiagaraDistort/Material/M_Distort_DemoSurface` | 演示关卡的共用材质，颜色由各网格组件保存 |
@@ -47,17 +47,18 @@ pwsh -NoProfile -File Plugins/DreamFX/.skill/dfx.ps1 build DFX/NiagaraDistort/Ni
 | 分组 | 参数 | 默认 | 作用 |
 | :-- | :-- | :-- | :-- |
 | 00 总体 | `StencilIndex` | 1 | 必须和角色上的"自定义深度-模板值"一致，不一致什么都看不到 |
-| 00 总体 | `Fps` | 20 | 时间量化帧率；越小越卡，超过 30 人眼看不出来 |
-| 01 闪帧 | `FlickerFreq` / `FlickerAmount` | 2.5 / 0.45 | 扰动强度随时间起伏的频率与幅度 |
-| 01 闪帧 | `FlickerMin` / `FlickerMax` | 0.8 / 1.8 | 随机闪白下限/上限；1.8 才亮得出来 |
-| 02 扰动 | `DistortStrength` | 0.02 | 屏幕空间扰动量（UV 单位），0.02 起步，大了糊 |
-| 02 扰动 | `Tiling` / `FlowSpeed` / `FlowX` / `FlowY` | 4 / 0.35 / 1 / 0.25 | 噪声密度与自身流动 |
-| 02 扰动 | `DetailWeight` / `Layer2Weight` | 0.35 / 0.6 | 细节层与第二层扰动的权重 |
+| 00 总体 | `Fps` | 20 | 扰动时间的量化帧率 |
+| 00 总体 | `DepthBias` | 1 cm | 线性深度比较容差，防止目标轮廓因微小深度误差出现断点 |
+| 01 闪帧 | `FlickerFreq` / `FlickerAmount` | 5 / 0.8 | 随机爆发的更新频率及其对位移和亮度的影响 |
+| 01 闪帧 | `FlickerMin` / `FlickerMax` | 0.8 / 1.8 | 两路模板重叠区域在爆发时的亮度倍数范围 |
+| 02 扰动 | `DistortStrength` | 0.035 | 屏幕空间位移量（UV 单位） |
+| 02 扰动 | `Tiling` / `FlowSpeed` / `FlowX` / `FlowY` | 4.5 / 0.18 / 1 / 0.25 | 面片上的块密度、流速和主层流动方向 |
+| 02 扰动 | `DetailWeight` / `Layer2Weight` | 0.55 / 0.5 | 横向条带与第二层扰动的权重 |
 | 03 色散 | `DispersionStrength` | 0.6 | RGB 分离：0 最强、1 没有 |
-| 04 三色调 | `UseTriTone` / `TriMix` / 三个颜色 | true / 0.25 | 去饱和后按暗/中/亮三色重构，只作用在角色本体 |
-| 05 马赛克 | `UseMosaic` / `MosaicCount` / `ScreenAspect` | false / 300 / 1.7778 | 块状像素化；宽高比用来把块修成正方形 |
-| 06 颗粒 | `GrainStrength` / `GrainSize` | 0.35 / 2 | 像素级噪点 |
-| 07 扫描线 | `ScanLineCount` / `ScanLineSharpness` / `ScanSpeed` / `ScanLineFloor` | 200 / 0.4 / 3 / 0.5 | 百叶窗条纹 |
+| 04 三色调 | `UseTriTone` / `TriMix` / 三个颜色 | true / 0.4 | 用偏移后的亮度做暗、中、亮三色重构，红蓝模板交集处应用 |
+| 05 马赛克 | `UseMosaic` / `MosaicCount` / `ScreenAspect` | false / 300 / 0 | 量化三路颜色采样的基准 UV；宽高比为 0 时按实际视口保持方形像素块 |
+| 06 颗粒 | `GrainStrength` / `GrainSize` | 0.16 / 2 | 随量化帧变化的像素颗粒 |
+| 07 扫描线 | `ScanLineCount` / `ScanLineSharpness` / `ScanSpeed` / `ScanLineFloor` | 200 / 0.4 / 3 / 0.82 | 叠在重叠区域的低对比度扫描线 |
 
 面片尺寸写在 `.dfs` 的 `SpriteSize = (240, 230)`，向前推的距离是系统参数 `CameraPush`（默认 60）。
 
@@ -73,10 +74,12 @@ pwsh -NoProfile -File Plugins/DreamFX/.skill/dfx.ps1 build DFX/NiagaraDistort/Ni
 
 ## 已知限制
 
-- **屏幕空间成立**：转视角后画面的"扭"会跟着屏幕走，这是这类效果的本性，不是 bug。
+- **摄像机依赖**：位移图案跟随面片，但颜色来自当前摄像机画面，取样内容随构图和背景变化。
+- **前景遮挡**：原始位置、颜色采样位置和碎块落点都按场景深度过滤。只有写入场景深度的表面能挡住此效果。
 - **面片边缘**：扰动超出面片覆盖范围的部分会被裁掉；材质里用 `max(原遮罩, 扰动后遮罩)` 补洞，但补出来的地方采样的是偏移后的颜色，边缘处会有轻微色偏（与原教程一致）。
 - **Niagara 只控制面片**：视觉参数全在材质实例上；要让特效跟着角色走，把系统挂到角色身上（`LocalSpace` 已开）。
 
 ## 验证记录
 
-在 UE 5.8 的 PIE 中用同一机位对比了模板关闭和模板值为 1 的画面。默认实例能在标记物体的轮廓上显示失真、色散和动态扫描线。
+在 UE 5.8 的 PIE 中验证了默认实例的块状撕裂、轮廓色散和爆发节奏。另用粗马赛克及零位移验证了三路颜色采样的像素对齐。
+在无遮挡、墙沿半遮挡、完全遮挡三种情况下对比了开启与关闭效果的画面。前景墙挡住遮挡侧的撕裂和色散，角色可见侧仍保留效果。

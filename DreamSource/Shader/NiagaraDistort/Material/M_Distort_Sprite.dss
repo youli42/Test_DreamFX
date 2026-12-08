@@ -8,7 +8,7 @@
 extern float MF_Distort_StencilMask(float2 UVs, float Index = 1.0, float Invert = 0.0);
 
 /// @asset /Game/NiagaraDistort/Material/MF/MF_Distort_UVOffset
-extern float2 MF_Distort_UVOffset(float2 UVs, float T, float Tiling = 3.0, float Speed = 0.35, float2 Flow = float2(1.0, 0.2), float Strength = 0.02, float DetailWeight = 0.35);
+extern float2 MF_Distort_UVOffset(float2 UVs, float T, float Tiling, float Speed, float2 Flow, float Strength, float DetailWeight);
 
 /// @group 00 总体   @sort 10   @slider 0 255   @desc 与角色上的"自定义深度-模板值"一致；不一致就什么都看不到
 uniform float StencilIndex = 1.0;
@@ -16,11 +16,14 @@ uniform float StencilIndex = 1.0;
 /// @group 00 总体   @sort 20   @slider 1 60   @desc 时间量化帧率：越小越卡，20 是舒服值，超过 30 看不出来
 uniform float Fps = 20.0;
 
+/// @group 00 总体   @sort 25   @slider 0 5   @desc 场景深度比较的容差，单位厘米
+uniform float DepthBias = 1.0;
+
 /// @group 01 闪帧   @sort 30   @slider 0 20   @desc 闪烁频率（圈/秒）
-uniform float FlickerFreq = 2.5;
+uniform float FlickerFreq = 5.0;
 
 /// @group 01 闪帧   @sort 40   @slider 0 1   @desc 扰动强度的起伏幅度，0 完全不闪
-uniform float FlickerAmount = 0.45;
+uniform float FlickerAmount = 0.8;
 
 /// @group 01 闪帧   @sort 50   @slider 0 2   @desc 随机闪白的下限，0.8 不会全黑
 uniform float FlickerMin = 0.8;
@@ -28,14 +31,14 @@ uniform float FlickerMin = 0.8;
 /// @group 01 闪帧   @sort 60   @slider 0 4   @desc 随机闪白的上限，1.8 才亮得出来
 uniform float FlickerMax = 1.8;
 
-/// @group 02 扰动   @sort 70   @slider 0 0.2   @desc 屏幕空间扰动强度（UV 单位），0.02 起步
-uniform float DistortStrength = 0.02;
+/// @group 02 扰动   @sort 70   @slider 0 0.2   @desc 屏幕空间扰动强度（UV 单位）
+uniform float DistortStrength = 0.035;
 
-/// @group 02 扰动   @sort 80   @slider 1 40   @desc 噪声密度：屏幕上的格子数，越大越碎
-uniform float Tiling = 4.0;
+/// @group 02 扰动   @sort 80   @slider 1 40   @desc 面片上的块密度，越大越碎
+uniform float Tiling = 4.5;
 
-/// @group 02 扰动   @sort 90   @slider 0 4   @desc 噪声自身流动速度，静止的噪声看着是假的
-uniform float FlowSpeed = 0.35;
+/// @group 02 扰动   @sort 90   @slider 0 4   @desc 面片上两层扰动图案的流动速度
+uniform float FlowSpeed = 0.18;
 
 /// @group 02 扰动   @sort 100   @slider -2 2   @desc 流动方向的横向分量
 uniform float FlowX = 1.0;
@@ -43,11 +46,11 @@ uniform float FlowX = 1.0;
 /// @group 02 扰动   @sort 105   @slider -2 2   @desc 流动方向的纵向分量
 uniform float FlowY = 0.25;
 
-/// @group 02 扰动   @sort 110   @slider 0 1   @desc 细节层权重：越大多频越碎
-uniform float DetailWeight = 0.35;
+/// @group 02 扰动   @sort 110   @slider 0 1   @desc 横向条带撕裂的权重
+uniform float DetailWeight = 0.55;
 
 /// @group 02 扰动   @sort 120   @slider 0 2   @desc 第二层扰动的强度倍数
-uniform float Layer2Weight = 0.6;
+uniform float Layer2Weight = 0.5;
 
 /// @group 03 色散   @sort 130   @slider 0 1   @desc RGB 分离强度：0 最强、1 没有；0.6 是常规值
 uniform float DispersionStrength = 0.6;
@@ -56,16 +59,16 @@ uniform float DispersionStrength = 0.6;
 uniform bool UseTriTone = true;
 
 /// @group 04 三色调   @sort 150   @slider 0 1   @desc 三色调混合比例
-uniform float TriMix = 0.25;
+uniform float TriMix = 0.4;
 
 /// @group 04 三色调   @sort 160   @desc 暗部颜色
-uniform float3 TriDarkColor = float3(0.05, 0.03, 0.18);
+uniform float3 TriDarkColor = float3(0.023, 0.045, 0.12);
 
 /// @group 04 三色调   @sort 170   @desc 中间调颜色
-uniform float3 TriMidColor = float3(0.10, 0.45, 0.55);
+uniform float3 TriMidColor = float3(0.12, 0.34, 0.65);
 
 /// @group 04 三色调   @sort 180   @desc 亮部颜色
-uniform float3 TriLightColor = float3(0.95, 0.85, 0.55);
+uniform float3 TriLightColor = float3(0.80, 0.91, 1.0);
 
 /// @group 05 马赛克   @sort 190   @static   @desc 打开马赛克
 uniform bool UseMosaic = false;
@@ -73,11 +76,11 @@ uniform bool UseMosaic = false;
 /// @group 05 马赛克   @sort 200   @slider 10 600   @desc 横向块数，300 比较细
 uniform float MosaicCount = 300.0;
 
-/// @group 05 马赛克   @sort 210   @slider 0.5 3   @desc 屏幕宽高比，用来把块修正成正方形
-uniform float ScreenAspect = 1.7778;
+/// @group 05 马赛克   @sort 210   @slider 0 3   @desc 宽高比覆盖，0 时读取实际视口尺寸
+uniform float ScreenAspect = 0.0;
 
 /// @group 06 颗粒   @sort 220   @slider 0 1   @desc 颗粒强度
-uniform float GrainStrength = 0.35;
+uniform float GrainStrength = 0.16;
 
 /// @group 06 颗粒   @sort 230   @slider 1 8   @desc 颗粒尺寸，越大颗粒越粗
 uniform float GrainSize = 2.0;
@@ -92,7 +95,7 @@ uniform float ScanLineSharpness = 0.4;
 uniform float ScanSpeed = 3.0;
 
 /// @group 07 扫描线   @sort 270   @slider 0 1   @desc 扫描线最低亮度，避免死黑
-uniform float ScanLineFloor = 0.5;
+uniform float ScanLineFloor = 0.82;
 
 // 屏幕颜色：在画面已经渲染出的颜色上，按 UV 再采一次。
 float3 SceneAt(float2 UV)
@@ -100,22 +103,34 @@ float3 SceneAt(float2 UV)
     return UE.Expression(Class = "SceneColor", InputMode = Coordinates, Input = saturate(UV)).RGB;
 }
 
-// 一维 / 二维伪随机：时间或像素坐标进去，0~1 出来。
-float Hash11(float X)
+// 依次返回可见遮罩、目标深度和场景深度。两个深度都是线性的。
+float3 SampleTarget(float2 UV, float Bias)
 {
-    return frac(sin(X * 91.3458) * 47453.5453);
+    float TargetDepth = UE.SceneTexture(Coordinates = UV, SceneTextureId = CustomDepth).Color.r;
+    float OpaqueDepth = UE.SceneTexture(Coordinates = UV, SceneTextureId = SceneDepth).Color.r;
+    float Visible = MF_Distort_StencilMask(UV, StencilIndex) * step(TargetDepth, OpaqueDepth + Bias);
+    return float3(Visible, TargetDepth, OpaqueDepth);
+}
+
+float3 UnoccludedColor(float2 UV, float3 Sample, float BlendDepth, float Bias, float3 OriginalColor)
+{
+    // 可见目标和它背后的场景颜色都可以参与重采样。
+    float Include = max(Sample.x, step(BlendDepth - Bias, Sample.z));
+    return lerp(OriginalColor, SceneAt(UV), Include);
 }
 
 float Hash21(float2 P)
 {
-    return frac(sin(dot(P, float2(12.9898, 78.233))) * 43758.5453);
+    float3 H = frac(P.xyx * float3(0.1031, 0.1030, 0.0973));
+    H += dot(H, H.yzx + 33.33);
+    return frac((H.x + H.y) * H.z);
 }
 
 // 马赛克：UV 吸附到格子中心，Y 分量按屏幕宽高比换算，块才是正方形。
 float2 MosaicUV(float2 UV, float Count, float Aspect)
 {
     float2 Cells = float2(Count, Count / max(Aspect, 0.01));
-    return (floor(UV * Cells) + 0.5) / Cells;
+    return floor(UV * Cells + 0.5) / Cells;
 }
 
 // 三色调：去饱和拿亮度，再用暗/中/亮三个颜色插值回来。
@@ -136,54 +151,71 @@ float ScanlineMask(float V, float T, float Count, float Speed, float Sharpness)
 
 export void M_Distort_Sprite(inout material m)
 {
-    float T = floor(UE.Time() * Fps) / Fps;                 // 时间量化：阶梯时间 = 掉帧感
+    float Rate = max(Fps, 1.0);
+    float Frame = floor(UE.Time() * Rate);
+    float T = Frame / Rate;
     float2 ScreenUV = UE.ScreenPosition().ViewportUV;
+    float2 SpriteUV = UE.TexCoord(Index = 0);
 
     float2 BaseUV = ScreenUV;
     if (UseMosaic)
     {
-        BaseUV = MosaicUV(ScreenUV, MosaicCount, ScreenAspect);
+        // 每像素的 UV 步长分别是视口宽、高的倒数。
+        float ViewAspect = abs(ddy(ScreenUV.y)) / max(abs(ddx(ScreenUV.x)), 0.000001);
+        float Aspect = ScreenAspect > 0.0 ? ScreenAspect : ViewAspect;
+        BaseUV = MosaicUV(ScreenUV, MosaicCount, Aspect);
     }
 
-    // 主扰动 + 第二层扰动
-    float2 Offset = MF_Distort_UVOffset(BaseUV, T, Tiling, FlowSpeed, float2(FlowX, FlowY), DistortStrength, DetailWeight);
-    Offset += MF_Distort_UVOffset(BaseUV, T * 1.6 + 7.0, Tiling * 2.1, FlowSpeed * 2.4, float2(FlowX, FlowY) * -0.6, DistortStrength * Layer2Weight, DetailWeight);
+    // 两层独立的块图案随面片移动，位移叠加到场景颜色的屏幕 UV。
+    float2 Flow = float2(FlowX, FlowY);
+    float2 Offset = MF_Distort_UVOffset(SpriteUV, T, Tiling, FlowSpeed, Flow, DistortStrength, DetailWeight);
+    Offset += MF_Distort_UVOffset(SpriteUV + float2(0.41, 0.27), T, Tiling * 2.4, FlowSpeed, float2(-Flow.y, -Flow.x), DistortStrength * Layer2Weight, DetailWeight);
 
-    // 闪帧：整体扰动强度随时间起伏
-    float Wave = 0.5 + 0.5 * sin(T * FlickerFreq);
-    Offset *= lerp(1.0 - FlickerAmount, 1.0 + FlickerAmount, Wave);
+    // 每个时间段改变故障强度，在短暂爆发之间保留少量错位。
+    float Phase = T * max(FlickerFreq, 0.0);
+    float Cadence = 0.5 + 0.5 * sin(Phase * 0.47) * sin(Phase * 1.27 + 0.2);
+    float Burst = smoothstep(0.30, 0.86, Hash21(float2(floor(Phase), 17.0)) * 0.8 + Cadence * 0.25);
+    Offset *= lerp(1.0, lerp(0.18, 1.6, Burst), FlickerAmount);
 
-    float2 WarpedUV = saturate(BaseUV + Offset);
+    float2 RedUV = saturate(BaseUV + Offset);
+    float2 GreenUV = saturate(BaseUV + Offset * ((1.0 + DispersionStrength) * 0.5));
+    float2 BlueUV = saturate(BaseUV + Offset * DispersionStrength);
+    float Bias = max(DepthBias, 0.0);
+    float3 Original = SampleTarget(ScreenUV, Bias);
+    float3 RedTarget = SampleTarget(RedUV, Bias);
+    float3 GreenTarget = SampleTarget(GreenUV, Bias);
+    float3 BlueTarget = SampleTarget(BlueUV, Bias);
 
-    // 遮罩：原始遮罩 + 用扰动后 UV 取的遮罩，取最大值补住扭走留的空洞
-    float MaskRaw = MF_Distort_StencilMask(ScreenUV, StencilIndex);
-    float MaskWarp = MF_Distort_StencilMask(WarpedUV, StencilIndex);
-    float Mask = max(MaskRaw, MaskWarp);
+    // 偏移后的碎块也要通过目标落点的深度测试。已经可见的角色表面可保留自身的深度变化。
+    float RedMask = RedTarget.x * max(Original.x, step(RedTarget.y, Original.z + Bias));
+    float BlueMask = BlueTarget.x * max(Original.x, step(BlueTarget.y, Original.z + Bias));
+    float Mask = max(Original.x, RedMask);
+    float Interior = min(RedMask, BlueMask);
 
-    // RGB 色散：三档强度分别取 R / G / B
-    float DispMid = (1.0 + DispersionStrength) * 0.5;
+    float BlendDepth = lerp(RedTarget.y, Original.y, Original.x);
+    float3 OriginalColor = SceneAt(ScreenUV);
+    float3 GreenSample = UnoccludedColor(GreenUV, GreenTarget, BlendDepth, Bias, OriginalColor);
     float3 Color = float3(
-        SceneAt(ScreenUV + Offset).r,
-        SceneAt(ScreenUV + Offset * DispMid).g,
-        SceneAt(ScreenUV + Offset * DispersionStrength).b);
+        UnoccludedColor(RedUV, RedTarget, BlendDepth, Bias, OriginalColor).r,
+        GreenSample.g,
+        UnoccludedColor(BlueUV, BlueTarget, BlendDepth, Bias, OriginalColor).b);
 
-    // 三色调：只作用在角色本体上，补出来的空洞不染色
+    // 两路扰动都落在目标上的地方用三色调，边缘保留 RGB 分离。
     if (UseTriTone)
     {
-        float3 Tri = TriTone(SceneAt(ScreenUV), TriDarkColor, TriMidColor, TriLightColor);
-        Color = lerp(Color, Tri, saturate(TriMix) * MaskRaw);
+        float3 Tri = TriTone(GreenSample, TriDarkColor, TriMidColor, TriLightColor);
+        Color = lerp(Color, Tri, saturate(TriMix) * Interior);
     }
 
-    // 颗粒
-    float Grain = Hash21(UE.ScreenPosition().PixelPosition / max(GrainSize, 1.0));
-    Color *= 1.0 - GrainStrength * Grain;
+    float2 PixelCell = floor(UE.ScreenPosition().PixelPosition / max(GrainSize, 1.0));
+    float Grain = smoothstep(0.35, 0.9, Hash21(PixelCell + Frame * float2(13.0, 23.0)));
+    Color *= 1.0 - GrainStrength * Grain * Interior;
 
-    // 扫描线
     float Scan = ScanlineMask(ScreenUV.y, T, ScanLineCount, ScanSpeed, ScanLineSharpness);
-    Color *= lerp(ScanLineFloor, 1.0, Scan);
+    Color *= lerp(1.0, lerp(ScanLineFloor, 1.0, Scan), Interior);
 
-    // 随机闪白：下限不黑、上限能亮过 1
-    Color *= lerp(FlickerMin, FlickerMax, Hash11(T * 9.0 + 3.0));
+    float Flash = lerp(FlickerMin, FlickerMax, Hash21(float2(Frame, 53.0)));
+    Color *= lerp(1.0, Flash, Burst * FlickerAmount * Interior);
 
     m.EmissiveColor = Color;
     m.Opacity = Mask;

@@ -5,35 +5,36 @@
 
 uniform float StencilIndex = 1.0;
 uniform float Fps = 20.0;
+uniform float DepthBias = 1.0;
 
-uniform float FlickerFreq = 2.5;
-uniform float FlickerAmount = 0.45;
+uniform float FlickerFreq = 5.0;
+uniform float FlickerAmount = 0.8;
 uniform float FlickerMin = 0.8;
 uniform float FlickerMax = 1.8;
 
-uniform float DistortStrength = 0.02;
-uniform float Tiling = 4.0;
-uniform float FlowSpeed = 0.35;
+uniform float DistortStrength = 0.035;
+uniform float Tiling = 4.5;
+uniform float FlowSpeed = 0.18;
 uniform float FlowX = 1.0;
 uniform float FlowY = 0.25;
-uniform float DetailWeight = 0.35;
-uniform float Layer2Weight = 0.6;
+uniform float DetailWeight = 0.55;
+uniform float Layer2Weight = 0.5;
 
 uniform float DispersionStrength = 0.6;
 
 /// @static
 uniform bool UseTriTone = true;
-uniform float TriMix = 0.25;
+uniform float TriMix = 0.4;
 
 /// @static
 uniform bool UseMosaic = false;
 uniform float MosaicCount = 300.0;
-uniform float ScreenAspect = 1.7778;
+uniform float ScreenAspect = 0.0;
 
-uniform float GrainStrength = 0.35;
+uniform float GrainStrength = 0.16;
 uniform float GrainSize = 2.0;
 
 uniform float ScanLineCount = 200.0;
 uniform float ScanLineSharpness = 0.4;
 uniform float ScanSpeed = 3.0;
-uniform float ScanLineFloor = 0.5;
+uniform float ScanLineFloor = 0.82;

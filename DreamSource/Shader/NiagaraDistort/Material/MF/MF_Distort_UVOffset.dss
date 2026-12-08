@@ -1,43 +1,30 @@
-// 程序化扰动：两层值噪声合成 RG 偏移，不需要扰动贴图。
-// 构建：pwsh -NoProfile -File Plugins/DreamShader/.skill/dsc.ps1 compile DreamSource/Shader/NiagaraDistort/Material/MF/MF_Distort_UVOffset.dss -Force -CleanNew
+// 以面片 UV 生成有硬边的 RG 偏移场，替代教程的扰动贴图。
+float Distort_CellHash(float2 Cell)
+{
+    float3 P = frac(Cell.xyx * float3(0.1031, 0.1030, 0.0973));
+    P += dot(P, P.yzx + 33.33);
+    return frac((P.x + P.y) * P.z);
+}
 
 /// @library Distort|UV
-/// @param UVs 屏幕 UV
-/// @param T 时间（秒）；传量化后的时间就有卡顿感
-/// @param Tiling 噪声密度，屏幕上的格子数
-/// @param Speed 噪声自身流动速度
-/// @param Flow 流动方向
-/// @param Strength 偏移强度（UV 单位，0.02 左右）
-/// @param DetailWeight 第二层细节的权重
+/// @param UVs 面片纹理坐标
+/// @param T 量化时间（秒）
+/// @param Tiling 面片上的块密度
+/// @param Speed 图案流动速度
+/// @param Flow 图案流动方向
+/// @param Strength 转换到屏幕 UV 的位移量
+/// @param DetailWeight 横向条带撕裂的权重
 export float2 MF_Distort_UVOffset(float2 UVs, float T, float Tiling = 3.0, float Speed = 0.35, float2 Flow = float2(1.0, 0.2), float Strength = 0.02, float DetailWeight = 0.35)
 {
-    float2 P = UVs * Tiling + Flow * (T * Speed);
-    float N1 = Distort_ValueNoise(P);
-    float N2 = Distort_ValueNoise(P * 1.7 + float2(37.0, 11.0));
-    float N3 = Distort_ValueNoise(P * 2.3 + float2(11.0, 53.0));
+    float2 Grid = (UVs + Flow * T * Speed) * max(Tiling, 1.0) * float2(1.5, 5.0);
+    float Row = floor(Grid.y);
+    float Stagger = Distort_CellHash(float2(Row, 17.0));
+    float2 Cell = float2(floor(Grid.x + Stagger), Row);
 
-    float2 Offset = float2(N1, N2) - 0.5;
-    Offset += (float2(N3, N1) - 0.5) * DetailWeight;
-    return Offset * 2.0 * Strength;
-}
-
-// 伪随机哈希：sin 取的是"圈数"，这里的输入已经是很大的数，够用。
-float Distort_Hash(float2 P)
-{
-    return frac(sin(dot(P, float2(127.1, 311.7)) * 43.7585) * 43758.5453);
-}
-
-// 双线性值噪声：格点哈希 + smoothstep 插值。
-float Distort_ValueNoise(float2 P)
-{
-    float2 Cell = floor(P);
-    float2 F = P - Cell;
-    float2 W = F * F * (3.0 - 2.0 * F);
-
-    float A = Distort_Hash(Cell);
-    float B = Distort_Hash(Cell + float2(1.0, 0.0));
-    float C = Distort_Hash(Cell + float2(0.0, 1.0));
-    float D = Distort_Hash(Cell + float2(1.0, 1.0));
-
-    return lerp(lerp(A, B, W.x), lerp(C, D, W.x), W.y);
+    // 在每块内保持恒定位移。相邻行错开，避免形成规则棋盘。
+    float Horizontal = Distort_CellHash(Cell + float2(31.0, 13.0)) * 2.0 - 1.0;
+    float Vertical = Distort_CellHash(Cell + float2(19.0, 47.0)) * 2.0 - 1.0;
+    float Active = step(0.36, Distort_CellHash(Cell + float2(7.0, 29.0)));
+    float Tear = step(0.75, Stagger) * (Distort_CellHash(float2(Row, 61.0)) * 2.0 - 1.0);
+    return (float2(Horizontal, Vertical * 0.32) * Active + float2(Tear * DetailWeight, 0.0)) * Strength;
 }
