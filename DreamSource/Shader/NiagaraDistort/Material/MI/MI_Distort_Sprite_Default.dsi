@@ -1,0 +1,39 @@
+// Niagara 扰动后处理面片的默认实例。
+// 构建：pwsh -NoProfile -File Plugins/DreamShader/.skill/dsc.ps1 compile DreamSource/Shader/NiagaraDistort/Material/MI/MI_Distort_Sprite_Default.dsi -Force -CleanNew
+
+#pragma instance(Parent = "/Game/NiagaraDistort/Material/M_Distort_Sprite")
+
+uniform float StencilIndex = 1.0;
+uniform float Fps = 20.0;
+
+uniform float FlickerFreq = 2.5;
+uniform float FlickerAmount = 0.45;
+uniform float FlickerMin = 0.8;
+uniform float FlickerMax = 1.8;
+
+uniform float DistortStrength = 0.02;
+uniform float Tiling = 4.0;
+uniform float FlowSpeed = 0.35;
+uniform float FlowX = 1.0;
+uniform float FlowY = 0.25;
+uniform float DetailWeight = 0.35;
+uniform float Layer2Weight = 0.6;
+
+uniform float DispersionStrength = 0.6;
+
+/// @static
+uniform bool UseTriTone = true;
+uniform float TriMix = 0.25;
+
+/// @static
+uniform bool UseMosaic = false;
+uniform float MosaicCount = 300.0;
+uniform float ScreenAspect = 1.7778;
+
+uniform float GrainStrength = 0.35;
+uniform float GrainSize = 2.0;
+
+uniform float ScanLineCount = 200.0;
+uniform float ScanLineSharpness = 0.4;
+uniform float ScanSpeed = 3.0;
+uniform float ScanLineFloor = 0.5;
