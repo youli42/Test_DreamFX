@@ -1,0 +1,53 @@
+// 扰动后处理面片：一块贴住角色的 Sprite，材质负责在屏幕空间做失真。
+// 构建：pwsh -NoProfile -File Plugins/DreamFX/.skill/dfx.ps1 build DFX/NiagaraDistort/Niagara/NS_DistortGlitch.dfs -Force
+// 资产：/Game/NiagaraDistort/Niagara/NS_DistortGlitch
+System(Name="NiagaraDistort/Niagara/NS_DistortGlitch")
+{
+    Settings = {
+        WarmupTime  = 0.5;
+        FixedBounds = box(-300, -300, -300, 300, 300, 300);
+    }
+
+    Properties = {
+        float CameraPush  = 60.0  [ Group="Plane", Desc="沿视线往前推的距离，避免和角色深度打架" ];
+    }
+
+    Emitter Plane
+    {
+        Settings = {
+            SimTarget  = CPU;
+            LocalSpace = true;
+            Determinism = true;
+            RandomSeed  = 1337;
+        }
+
+        EmitterUpdate = {
+            EmitterState(LifeCycleMode = Self, LoopBehavior = Once, LoopDuration = 100000.0);
+            SpawnBurst_Instantaneous(SpawnCount = 1);
+        }
+
+        ParticleSpawn = {
+            Spawn/Initialization/V2/InitializeParticle(
+                LifetimeMode       = DirectSet,
+                Lifetime           = 36000.0,
+                SpriteSizeMode     = NonUniform,
+                SpriteSize         = (240.0, 230.0)
+            );
+            SystemLocation();
+        }
+
+        ParticleUpdate = {
+            ParticleState();
+            CameraOffset(CameraOffsetAmount = User.CameraPush);
+        }
+
+        SpriteRenderer Plane
+        {
+            Material = "/Game/NiagaraDistort/Material/MI/MI_Distort_Sprite_Default";
+            Alignment = Unaligned;
+            SortMode  = ViewDepth;
+
+            Bind SpriteSize -> Particles.SpriteSize;
+        }
+    }
+}
