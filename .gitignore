@@ -131,3 +131,9 @@ Session.vim
 
 # Visual Studio
 .vs
+
+# 扰动后处理效果（源文件在 DreamSource/Shader/NiagaraDistort、DFX/NiagaraDistort）
+/Content/NiagaraDistort/Material/M_Distort_*.uasset
+/Content/NiagaraDistort/Material/MF/MF_Distort_*.uasset
+/Content/NiagaraDistort/Material/MI/MI_Distort_*.uasset
+/Content/NiagaraDistort/Niagara/*.uasset

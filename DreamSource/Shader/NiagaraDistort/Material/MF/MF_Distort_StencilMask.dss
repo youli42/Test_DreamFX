@@ -1,0 +1,14 @@
+// 按屏幕 UV 取自定义模板，与目标模板值比较得到遮罩。
+// 构建：pwsh -NoProfile -File Plugins/DreamShader/.skill/dsc.ps1 compile DreamSource/Shader/NiagaraDistort/Material/MF/MF_Distort_StencilMask.dss -Force -CleanNew
+
+/// @library Distort|Mask
+/// @param UVs 采样用的屏幕 UV（给扰动后的 UV 就能让遮罩跟着扭）
+/// @param Index 目标模板值，要和角色上的"自定义深度-模板值"一致
+/// @param bInvert 反转遮罩：True 时目标部分为 0
+/// @static bInvert
+export float MF_Distort_StencilMask(float2 UVs, float Index = 1.0, bool bInvert = false)
+{
+    float Mask = UE.SceneTexture(Coordinates = UVs, SceneTextureId = CustomStencil).Color.x;
+    float IsTarget = Mask == Index ? 1.0 : 0.0;
+    return bInvert ? 1.0 - IsTarget : IsTarget;
+}
