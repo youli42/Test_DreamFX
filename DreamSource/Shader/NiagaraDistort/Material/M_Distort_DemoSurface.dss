@@ -1,0 +1,11 @@
+#pragma material(Domain = Surface, BlendMode = Opaque, ShadingModel = DefaultLit, Backend = Graph)
+
+/// @group Demo @sort 10 @desc 关卡组件的配色，存放在自定义图元数据 0 至 3
+/// @UseCustomPrimitiveData true @PrimitiveDataIndex 0
+uniform float4 Tint = float4(0.5, 0.5, 0.5, 1.0);
+
+export void M_Distort_DemoSurface(inout material m)
+{
+    m.BaseColor = Tint.rgb;
+    m.Roughness = 0.5;
+}

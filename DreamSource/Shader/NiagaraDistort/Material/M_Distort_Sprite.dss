@@ -5,7 +5,7 @@
 #pragma material(Domain = Surface, BlendMode = Translucent, ShadingModel = Unlit, bUsedWithNiagaraSprites = true, bDisableDepthTest = true)
 
 /// @asset /Game/NiagaraDistort/Material/MF/MF_Distort_StencilMask
-extern float MF_Distort_StencilMask(float2 UVs, float Index = 1.0, bool bInvert = false);
+extern float MF_Distort_StencilMask(float2 UVs, float Index = 1.0, float Invert = 0.0);
 
 /// @asset /Game/NiagaraDistort/Material/MF/MF_Distort_UVOffset
 extern float2 MF_Distort_UVOffset(float2 UVs, float T, float Tiling = 3.0, float Speed = 0.35, float2 Flow = float2(1.0, 0.2), float Strength = 0.02, float DetailWeight = 0.35);
@@ -97,7 +97,7 @@ uniform float ScanLineFloor = 0.5;
 // 屏幕颜色：在画面已经渲染出的颜色上，按 UV 再采一次。
 float3 SceneAt(float2 UV)
 {
-    return UE.SceneTexture(Coordinates = UV, SceneTextureId = PostProcessInput0).Color.rgb;
+    return UE.Expression(Class = "SceneColor", InputMode = Coordinates, Input = saturate(UV)).RGB;
 }
 
 // 一维 / 二维伪随机：时间或像素坐标进去，0~1 出来。
@@ -156,8 +156,8 @@ export void M_Distort_Sprite(inout material m)
     float2 WarpedUV = saturate(BaseUV + Offset);
 
     // 遮罩：原始遮罩 + 用扰动后 UV 取的遮罩，取最大值补住扭走留的空洞
-    float MaskRaw = MF_Distort_StencilMask(ScreenUV, StencilIndex, false);
-    float MaskWarp = MF_Distort_StencilMask(WarpedUV, StencilIndex, false);
+    float MaskRaw = MF_Distort_StencilMask(ScreenUV, StencilIndex);
+    float MaskWarp = MF_Distort_StencilMask(WarpedUV, StencilIndex);
     float Mask = max(MaskRaw, MaskWarp);
 
     // RGB 色散：三档强度分别取 R / G / B

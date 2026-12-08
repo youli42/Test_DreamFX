@@ -11,7 +11,7 @@
 ```
 角色 --(自定义深度模板=1)--> 遮罩
 面片 NS_DistortGlitch --(盖住角色)--> 后处理材质 M_Distort_Sprite
-                                       ├─ 屏幕 UV + 扰动  →  SceneTexture(PPI0, UV)   // 屏幕颜色
+                                       ├─ 屏幕 UV + 扰动  →  SceneColor(UV)          // 屏幕颜色
                                        ├─ 遮罩 = max( stencil(UV), stencil(扰动后 UV) )  // 补洞
                                        └─ 闪帧 / 色散 / 三色调 / 马赛克 / 颗粒 / 扫描线
 ```
@@ -24,6 +24,7 @@
 | `DreamSource/Shader/NiagaraDistort/Material/MF/MF_Distort_UVOffset.dss` | `/Game/NiagaraDistort/Material/MF/MF_Distort_UVOffset` | 两层值噪声合成 RG 偏移 |
 | `DreamSource/Shader/NiagaraDistort/Material/M_Distort_Sprite.dss` | `/Game/NiagaraDistort/Material/M_Distort_Sprite` | 主材质（Surface / Translucent / Unlit / NiagaraSprite） |
 | `DreamSource/Shader/NiagaraDistort/Material/MI/MI_Distort_Sprite_Default.dsi` | `/Game/NiagaraDistort/Material/MI/MI_Distort_Sprite_Default` | 默认口味的实例，面片绑的就是它 |
+| `DreamSource/Shader/NiagaraDistort/Material/M_Distort_DemoSurface.dss` | `/Game/NiagaraDistort/Material/M_Distort_DemoSurface` | 演示关卡的共用材质，颜色由各网格组件保存 |
 | `DFX/NiagaraDistort/Niagara/NS_DistortGlitch.dfs` | `/Game/NiagaraDistort/Niagara/NS_DistortGlitch` | 单个常驻 Sprite 粒子，非均匀尺寸 + 相机偏移 |
 
 构建产物一律不进 git（见仓库 AGENTS.md 第 1 条与 .gitignore）。
@@ -37,6 +38,7 @@ pwsh -NoProfile -File Plugins/DreamShader/.skill/dsc.ps1 compile DreamSource/Sha
 pwsh -NoProfile -File Plugins/DreamShader/.skill/dsc.ps1 compile DreamSource/Shader/NiagaraDistort/Material/MF/MF_Distort_UVOffset.dss -Force
 pwsh -NoProfile -File Plugins/DreamShader/.skill/dsc.ps1 compile DreamSource/Shader/NiagaraDistort/Material/M_Distort_Sprite.dss -Force
 pwsh -NoProfile -File Plugins/DreamShader/.skill/dsc.ps1 compile DreamSource/Shader/NiagaraDistort/Material/MI/MI_Distort_Sprite_Default.dsi -Force
+pwsh -NoProfile -File Plugins/DreamShader/.skill/dsc.ps1 compile DreamSource/Shader/NiagaraDistort/Material/M_Distort_DemoSurface.dss -Force
 pwsh -NoProfile -File Plugins/DreamFX/.skill/dfx.ps1 build DFX/NiagaraDistort/Niagara/NS_DistortGlitch.dfs -Force
 ```
 
@@ -61,6 +63,8 @@ pwsh -NoProfile -File Plugins/DreamFX/.skill/dfx.ps1 build DFX/NiagaraDistort/Ni
 
 ## 在编辑器里验证
 
+构建后打开 `/Game/NiagaraDistort/Map/L_NiagaraDistortDemo` 并点击 **Play**。关卡会自动切到演示摄像机，机器人网格已设置模板值 1。
+
 1. 项目设置 → 渲染 → 后期处理 → **自定义深度-模板通道 = 已启用并带模板**（本仓库 `r.CustomDepth=3` 已配好）。
 2. 选中要被效果覆盖的角色：细节面板勾 **渲染自定义深度通道**，**自定义深度模板值 = 1**。
 3. 把 `NS_DistortGlitch` 拖到角色正前方，让它盖住角色；不够大就改系统上的面片尺寸或缩放 Actor。
@@ -72,4 +76,7 @@ pwsh -NoProfile -File Plugins/DreamFX/.skill/dfx.ps1 build DFX/NiagaraDistort/Ni
 - **屏幕空间成立**：转视角后画面的"扭"会跟着屏幕走，这是这类效果的本性，不是 bug。
 - **面片边缘**：扰动超出面片覆盖范围的部分会被裁掉；材质里用 `max(原遮罩, 扰动后遮罩)` 补洞，但补出来的地方采样的是偏移后的颜色，边缘处会有轻微色偏（与原教程一致）。
 - **Niagara 只控制面片**：视觉参数全在材质实例上；要让特效跟着角色走，把系统挂到角色身上（`LocalSpace` 已开）。
-- **没有在编辑器里做过目视验收**：本次只有 headless 的 `check -Shaders` / `compile` / `build` 三道门通过，画面观感需要打开工程看一次。
+
+## 验证记录
+
+在 UE 5.8 的 PIE 中用同一机位对比了模板关闭和模板值为 1 的画面。默认实例能在标记物体的轮廓上显示失真、色散和动态扫描线。
