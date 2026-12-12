@@ -31,43 +31,31 @@ extern void MF_Scan_RingMask(float3 WorldPosition = float3(0.0, 0.0, 0.0), float
 /// @group Pulse
 /// @sort 32
 uniform float PulseFalloff = 4.0;
-
-/// @group Pulse
 /// @sort 32
 uniform float Pulse_Speed = 0.4;
-
-/// @group Pulse
 /// @sort 32
 uniform float PulseThickness = 800.0;
-
 /// 最远扩展的距离
-/// @group Pulse
 /// @sort 32
 uniform float PulseRadius = 1900.0;
 
 /// @group Outline
 /// @sort 32
 uniform float Boost_Fade = 0.975;
-
-/// @group Outline
 /// @sort 32
 uniform float Boost_FallOff = 4.0;
 
-/// 应当大于TransitionThickness
 /// @group StartBoostMask
+/// 应当大于TransitionThickness
 /// @sort 32
 uniform float BoostMask_Thickness = 500.0;
-
 /// 最远扩展的距离
-/// @group StartBoostMask
 /// @sort 32
 uniform float BoostMask_Radius = 1900.0;
 
 /// @group Visible
 /// @sort 32
 uniform float VisibleBoostAmount = 5.0;
-
-/// @group Visible
 /// @sort 32
 uniform float DisVisibleBoostAmount = 3.0;
 
@@ -78,20 +66,12 @@ uniform float3 Color = float3(0.05421739, 0.07097923, 0.088541664);
 /// @group Distortion
 /// @sort 32
 uniform float Distortion_DistortionFallOff = 1.0;
-
-/// @group Distortion
 /// @sort 32
 uniform float Distortion_InnierDistortion = 2.0;
-
-/// @group Distortion
 /// @sort 32
 uniform float Distortion_OuterDistortion = 0.25;
-
-/// @group Distortion
 /// @sort 32
 uniform float Distortion_Thickness = 0.4;
-
-/// @group Distortion
 /// @sort 32
 uniform float Distortion_CellSize = 25.0;
 

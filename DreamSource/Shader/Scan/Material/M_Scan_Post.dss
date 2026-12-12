@@ -55,29 +55,19 @@ extern void MF_Scan_RingMask(float3 WorldPosition = float3(0.0, 0.0, 0.0), float
 /// @group Distortion
 /// @sort 32
 uniform float Distortion_DistortionFallOff = 1.0;
-
-/// @group Distortion
 /// @sort 32
 uniform float Distortion_InnierDistortion = 2.0;
-
-/// @group Distortion
 /// @sort 32
 uniform float Distortion_OuterDistortion = 0.25;
-
-/// @group Distortion
 /// @sort 32
 uniform float Distortion_Thickness = 0.4;
-
-/// @group Distortion
 /// @sort 32
 uniform float Distortion_CellSize = 25.0;
 
 /// @group FinalScanResult
 /// @sort 32
 uniform float3 Base_Color = float3(0.666667, 0.713892, 1.0);
-
 /// 去饱和度
-/// @group FinalScanResult
 /// @sort 32
 uniform float Base_Desaturation = 1.0;
 
@@ -92,8 +82,6 @@ uniform float Voxelize_Subdivisions = 8.0;
 /// @group OverLay
 /// @sort 32
 uniform float4 Overlay_ColorAndOpacity = float4(0.2372585, 0.29360375, 0.437, 0.2);
-
-/// @group OverLay
 /// @sort 32
 /// @static
 uniform bool UseOverlay = false;
@@ -101,17 +89,11 @@ uniform bool UseOverlay = false;
 /// @group Pulse
 /// @sort 32
 uniform float PulseFalloff = 4.0;
-
-/// @group Pulse
 /// @sort 32
 uniform float Pulse_Speed = 0.4;
-
-/// @group Pulse
 /// @sort 32
 uniform float PulseThickness = 800.0;
-
 /// 最远扩展的距离
-/// @group Pulse
 /// @sort 32
 uniform float PulseRadius = 1900.0;
 
@@ -122,39 +104,27 @@ uniform float OutlinePulse = 0.12;
 /// @group Outline
 /// @sort 32
 uniform float OutlinePower = 1.0;
-
 /// @name OutlineSize (S)
-/// @group Outline
 /// @sort 32
 uniform float OutlineSize__S_ = 3.0;
-
-/// @group Outline
 /// @sort 32
 uniform float Boost_Fade = 0.975;
-
-/// @group Outline
 /// @sort 32
 uniform float Boost_FallOff = 4.0;
 
-/// 应当大于TransitionThickness
 /// @group StartBoostMask
+/// 应当大于TransitionThickness
 /// @sort 32
 uniform float BoostMask_Thickness = 500.0;
-
 /// 最远扩展的距离
-/// @group StartBoostMask
 /// @sort 32
 uniform float BoostMask_Radius = 1900.0;
 
 /// @group Outline
 /// @sort 32
 uniform float3 Outline_HeighColor = float3(0.0, 2.6965342, 4.0);
-
-/// @group Outline
 /// @sort 32
 uniform float3 Outline_Color = float3(0.0, 0.53930646, 0.8);
-
-/// @group Outline
 /// @sort 32
 /// @static
 uniform bool UseOutline = true;
@@ -162,20 +132,12 @@ uniform bool UseOutline = true;
 /// @group Fresnel
 /// @sort 32
 uniform float FresnelPulse = 0.08;
-
-/// @group Fresnel
 /// @sort 32
 uniform float FresnelFalloff = 2.0;
-
-/// @group Fresnel
 /// @sort 32
 uniform float3 FresnelHeighColor = float3(0.0, 2.0, 1.9185872);
-
-/// @group Fresnel
 /// @sort 32
 uniform float3 FresnelColor = float3(0.06597222, 0.19791667, 0.19254565);
-
-/// @group Fresnel
 /// @sort 32
 /// @static
 uniform bool UseFresnel = true;
@@ -183,62 +145,40 @@ uniform bool UseFresnel = true;
 /// @group Grid
 /// @sort 32
 uniform float3 GridColor = float3(0.043402784, 0.1190075, 0.16666667);
-
 /// 细分
-/// @group Grid
 /// @sort 32
 uniform float GridSubdivisions = 5.0;
-
-/// @group Grid
 /// @static
 uniform bool UseGridEffect = true;
 
 /// @group Dots
 /// @sort 32
 uniform float Dot_Pulse = 1.0;
-
-/// @group Dots
 /// @sort 32
 uniform float3 Dots_BoostColor = float3(0.2552083, 0.51041627, 0.765625);
-
-/// @group Dots
 /// @sort 32
 uniform float3 Dots_Color = float3(0.0, 0.05, 0.1);
-
-/// @group Dots
 /// @sort 32
 uniform float Dots_BoostThickness = 0.5;
-
-/// @group Dots
 /// @sort 32
 uniform float Dots_Thickness = 0.2;
-
-/// @group Dots
 /// @sort 32
 /// @static
 uniform bool UseDots = true;
 
-/// 扫描分散的随机程度
 /// @group Transition
+/// 扫描分散的随机程度
 /// @sort 32
 uniform float RandomDegree = 0.05;
-
 /// 扫描边缘的锋利程度
-/// @group Transition
 /// @sort 32
 uniform float TransitionThickness = 300.0;
-
 /// 最远扩展的距离
-/// @group Transition
 /// @sort 32
 uniform float TransitionDistance = 1900.0;
-
 /// 最远位置的扫描的最大透明度
-/// @group Transition
 /// @sort 32
 uniform float MaxTransparency = 0.1;
-
-/// @group Transition
 /// @sort 32
 uniform float3 TransitionColor = float3(0.2721354, 0.40782163, 0.6875);
 
@@ -250,14 +190,12 @@ uniform bool UseTransition = true;
 /// @group Flash
 /// @sort 32
 uniform float4 Flash_Color = float4(0.0, 0.15171738, 0.2, 1.0);
-
-/// @group Flash
 /// @sort 32
 /// @static
 uniform bool UseFlash = true;
 
-/// 使用模板测试
 /// @group Stecil
+/// 使用模板测试
 /// @sort 32
 /// @static
 uniform bool UseStencilTest = true;
