@@ -138,6 +138,15 @@ float ScanlineMask(float V, float T, float Count, float Speed, float Sharpness)
 
 export void M_Distort_Sprite(inout material m)
 {
+    // 用面片中心计算统一位移。按视深限制推进比例，斜视时也给 10 cm 近裁剪面留出余量。
+    float3 ToCamera = UE.CameraPositionWS() - UE.ParticlePositionWS();
+    float3 ViewForward = UE.Transform(Input = float3(0.0, 0.0, 1.0), TransformSourceType = View, TransformType = World);
+    float ViewDepth = -dot(ToCamera, ViewForward);
+    float SafeDepth = 20.0;
+    float MaxFraction = 1.0 - SafeDepth / max(ViewDepth, SafeDepth);
+    float CameraPush = UE.DynamicParameter(ParamNames = "(\"CameraPush\",\"Param2\",\"Param3\",\"Param4\")").R;
+    m.WorldPositionOffset = ToCamera * min(CameraPush / max(length(ToCamera), 1.0), MaxFraction);
+
     float Rate = max(Fps, 1.0);
     float Frame = floor(UE.Time() * Rate);
     float T = Frame / Rate;

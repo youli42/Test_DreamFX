@@ -9,7 +9,7 @@ System(Name="NiagaraDistort/Niagara/NS_DistortGlitch")
     }
 
     Properties = {
-        float CameraPush  = 60.0  [ Group="Plane", Desc="沿视线往前推的距离，避免和角色深度打架" ];
+        float CameraPush  = 60.0  [ Group="Plane", Desc="面片朝相机偏移的最大距离（厘米），近景由材质自动限制" ];
     }
 
     Emitter Plane
@@ -38,7 +38,8 @@ System(Name="NiagaraDistort/Niagara/NS_DistortGlitch")
 
         ParticleUpdate = {
             ParticleState();
-            CameraOffset(CameraOffsetAmount = User.CameraPush);
+            // 每个视图单独限制偏移，避免固定 CameraOffset 把整张面片推过近裁剪面。
+            Vector4 Particles.DynamicMaterialParameter = hlsl { float4(User.CameraPush, 0.0, 0.0, 0.0) };
         }
 
         SpriteRenderer Plane

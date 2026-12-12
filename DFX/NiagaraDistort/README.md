@@ -60,7 +60,7 @@ pwsh -NoProfile -File Plugins/DreamFX/.skill/dfx.ps1 build DFX/NiagaraDistort/Ni
 | 06 颗粒 | `GrainStrength` / `GrainSize` | 0.16 / 2 | 随量化帧变化的像素颗粒 |
 | 07 扫描线 | `ScanLineCount` / `ScanLineSharpness` / `ScanSpeed` / `ScanLineFloor` | 200 / 0.4 / 3 / 0.82 | 叠在重叠区域的低对比度扫描线 |
 
-面片尺寸写在 `.dfs` 的 `SpriteSize = (240, 230)`，向前推的距离是系统参数 `CameraPush`（默认 60）。
+面片尺寸写在 `.dfs` 的 `SpriteSize = (240, 230)`。系统参数 `CameraPush`（默认 60 cm）通过 `Particles.DynamicMaterialParameter.x` 传给材质，控制面片朝相机偏移的最大距离。材质在 `WorldPositionOffset` 中按当前视图的中心视深限制偏移。正对面片时，距离超过 80 cm 保留完整偏移，20～80 cm 逐渐减小偏移，20 cm 以内停止推进。面片本身进入近裁剪面（项目默认 10 cm）时仍会被裁掉。
 
 ## 在编辑器里验证
 
@@ -83,3 +83,4 @@ pwsh -NoProfile -File Plugins/DreamFX/.skill/dfx.ps1 build DFX/NiagaraDistort/Ni
 
 在 UE 5.8 的 PIE 中验证了默认实例的块状撕裂、轮廓色散和爆发节奏。另用粗马赛克及零位移验证了三路颜色采样的像素对齐。
 在无遮挡、墙沿半遮挡、完全遮挡三种情况下对比了开启与关闭效果的画面。前景墙挡住遮挡侧的撕裂和色散，角色可见侧仍保留效果。
+在演示关卡中用透视相机沿 +X 正对面片中心 `(0, 0, 122)`，分别在 70.1、70、69.9、50、40 cm 处捕获画面，确认跨过原来的 70 cm 临界点后仍有扰动。另检查了斜视近景和 378 cm 远景。
