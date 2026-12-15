@@ -1,0 +1,7 @@
+#pragma material(Domain = Surface, ShadingModel = Unlit, BlendMode = Additive, bUsedWithNiagaraMeshParticles = true)
+
+export void M_DiveShard(inout material m)
+{
+    m.EmissiveColor = UE.ParticleColor().rgb;
+    m.Opacity = UE.ParticleColor().a;
+}

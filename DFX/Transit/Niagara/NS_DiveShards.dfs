@@ -1,0 +1,38 @@
+System(Name="Transit/Niagara/NS_DiveShards")
+{
+    Settings = { FixedBounds = box(-500,-300,-300,600,300,300); }
+    Properties = { float Progress = 0.0 [ Group="Transit" ]; }
+    Emitter Fragments
+    {
+        Settings = { SimTarget = CPU; LocalSpace = true; Determinism = true; RandomSeed = 215; }
+        EmitterUpdate = {
+            EmitterState(LifeCycleMode = Self, LoopBehavior = Once, LoopDuration = 1000.0);
+            SpawnBurst_Instantaneous(SpawnCount = 240);
+        }
+        ParticleSpawn = {
+            Spawn/Location/V2/SphereLocation(SphereRadius = 1.0);
+            Vector Particles.SeedPoint = hlsl { Particles.Position };
+        }
+        ParticleUpdate = {
+            // Reset the approach while the screen is covered. Camera forward is +X.
+            float Particles.Phase = hlsl { frac(User.Progress * 2.0) };
+            Position Particles.Position = hlsl {
+                float3(410.0 + 120.0 * Particles.SeedPoint.x - 530.0 * Particles.Phase,
+                       Particles.SeedPoint.y * 165.0, Particles.SeedPoint.z * 95.0)
+            };
+            Vector Particles.Scale = hlsl {
+                float3(0.045 + 0.23 * Particles.Phase, 0.012, 0.024) * (1.0 + 0.65 * Particles.SeedPoint.x)
+            };
+            Color Particles.Color = hlsl {
+                float4(lerp(float3(0.04,1.8,3.2),float3(3.2,0.65,0.08),step(0.75,Particles.SeedPoint.y)),
+                       saturate(Particles.Phase*9.0) * saturate((1.0-Particles.Phase)*7.0))
+            };
+        }
+        MeshRenderer Chips
+        {
+            Meshes = ["/Engine/BasicShapes/Cube"];
+            bOverrideMaterials = true;
+            OverrideMaterials = ["/Game/Transit/Material/M_DiveShard"];
+        }
+    }
+}

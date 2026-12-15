@@ -137,3 +137,7 @@ Session.vim
 /Content/NiagaraDistort/Material/MF/MF_Distort_*.uasset
 /Content/NiagaraDistort/Material/MI/MI_Distort_*.uasset
 /Content/NiagaraDistort/Niagara/*.uasset
+/Content/Transit/Material/M_GridDive.uasset
+!/DreamSource/Shader/Transit/README.md
+/Content/Transit/Material/M_DiveShard.uasset
+/Content/Transit/Niagara/NS_DiveShards.uasset

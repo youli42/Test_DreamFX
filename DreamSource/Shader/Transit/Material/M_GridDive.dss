@@ -1,0 +1,67 @@
+#pragma material(Domain = UI, BlendMode = Translucent, ShadingModel = Unlit)
+
+/// @group Transit @slider 0 1
+uniform float Progress = 0.0;
+/// @group Transit @slider 0.4 4
+uniform float Aspect = 1.777778;
+
+/// @custom
+float4 GridDive(float2 uv, float t, float ratio)
+{
+    // Ray intersection with the walls of an octagonal conduit.
+    float2 p = (uv * 2.0 - 1.0) * float2(ratio, 1.0);
+    float2 q = abs(p);
+    float r = max(max(q.x,q.y), (q.x+q.y)*0.707107);
+    float angle = atan2(p.y, p.x + 0.000001) / 6.2831853 + 0.5;
+    float depth = 1.0 / max(r,0.025);
+    float travel = 22.0*t*t;
+    float z = depth + travel;
+    float fog = smoothstep(0.045,0.46,r);
+    float3 cyan = float3(0.035,0.79,1.0);
+    float3 ice = float3(0.72,0.98,1.0);
+    float3 col = float3(0.002,0.008,0.022) + cyan*0.045*exp(-1.4*r);
+
+    // Fine grid, luminous seams and periodic bulkheads.
+    float lane = angle*64.0;
+    float a = abs(frac(lane+0.5)-0.5)*r;
+    float b = abs(frac(z+0.5)-0.5)*r*r;
+    float seam = abs(frac(angle*8.0)-0.5)*r;
+    float gate = abs(frac(z*0.25+0.5)-0.5)*4.0*r*r;
+    col += cyan*fog*(0.18*exp(-a*76.0)+0.24*exp(-b*310.0));
+    col += fog*(cyan*(0.47*exp(-seam*42.0)+0.48*exp(-gate*32.0))
+         + ice*(exp(-seam*335.0)+exp(-gate*245.0)));
+
+    // Stagger the data packets along individual rays.
+    float id = floor(lane*3.0);
+    float seed = frac(sin(id*31.713)*4375.32);
+    float lineDist = abs(frac(lane*3.0)-0.5)*r;
+    float head = frac((depth+travel*(0.7+seed))*0.21+seed*7.0);
+    float tail = exp(-head*9.0)*smoothstep(0.52,0.98,seed);
+    float3 ink = lerp(cyan,float3(1.0,0.24,0.035),step(0.91,seed));
+    col += ink*fog*tail*(3.2*exp(-lineDist*23.0)+0.38*exp(-lineDist*3.0));
+
+    // Close from the periphery, then open from the centre.
+    float radius = r / max(max(1.0,ratio), (1.0+ratio)*0.707107);
+    float edge = min(radius+1.25*smoothstep(0.0,0.31,t)-1.12,
+                     radius+0.13-1.25*smoothstep(0.73,1.0,t));
+    float2 tile = floor(p*32.0);
+    float hashTile = frac(sin(dot(tile,float2(41.31,17.73)))*3712.0);
+    float split = (hashTile-0.5)*0.145;
+    edge += split;
+    float alpha = smoothstep(-0.016,0.016,edge);
+    float2 cell = abs(frac(p*32.0)-0.5);
+    float rim = smoothstep(0.43,0.49,max(cell.x,cell.y));
+    col += cyan*(rim+hashTile*0.45)*exp(-abs(edge)*10.0);
+    col += ice*exp(-abs(edge)*80.0)+cyan*0.6*exp(-abs(edge)*14.0);
+    float surge = smoothstep(0.48,0.69,t)*(1.0-smoothstep(0.69,0.88,t));
+    col += ice*(0.86+surge*2.0)*exp(-r/(0.055+surge*0.56));
+    col += cyan*0.32*exp(-q.y*105.0-r*1.5);
+    return float4(col,alpha);
+}
+
+export void M_GridDive(inout material m)
+{
+    float4 result = GridDive(UE.TexCoord(Index = 0), Progress, Aspect);
+    m.EmissiveColor = result.rgb;
+    m.Opacity = result.a;
+}
