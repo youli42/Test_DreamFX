@@ -13,7 +13,7 @@ function Invoke-FurCommandlet {
 }
 Invoke-FurCommandlet -run=pythonscript "-script=$PSScriptRoot/build_patch.py"
 Invoke-FurCommandlet -run=pythonscript "-script=$PSScriptRoot/import_fox.py"
-foreach ($name in 'M_FoxEyes','M_FurUndercoat','M_FurRibbon') {
+foreach ($name in 'M_FoxMoonPool','M_FoxNight','M_FoxEyes','M_FurUndercoat','M_FurRibbon') {
     $source = (Resolve-Path "$PSScriptRoot/../../DreamSource/Shader/GPUProceduralFur/Material/$name.dss").Path
     Invoke-FurCommandlet -run=DreamShader check "-Source=$source"
     Invoke-FurCommandlet -run=DreamShader compile "-Source=$source" -Force -CleanNew

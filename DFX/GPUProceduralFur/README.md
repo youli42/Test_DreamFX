@@ -1,0 +1,48 @@
+# GPUProceduralFur · 交互绒狐
+
+[绒狐 · 柔丝参考](https://tateach.com/detail.html?id=groom-fur&from=all)。UE 5.8 中打开 `/Game/GPUProceduralFur/Maps/L_GPUProceduralFurDemo`，点击播放即可体验。单独使用绒狐时，将 `/Game/GPUProceduralFur/Niagara/NS_GPUProceduralFur` 拖入其他关卡。角色面朝局部 +Y，头部底模宽约 115 cm。建议单位缩放。系统包含头部、眨眼的双眼、动态毛发。演示地图包含月池浮台、夜景、固定曝光、交互碰撞网格和环绕相机。地图单独使用 FoxDemoGameMode，控制器负责悬浮、拾取和镜头控制，无需执行 Python 脚本。
+
+## 重建和预览
+
+全新克隆先关闭本工程的编辑器并编译 Test_DreamFXEditor（Development Editor / Win64），再执行第一条命令重建模型、材质和特效。地图本身随仓库保存，build.ps1 不覆盖关卡。在项目根目录使用 PowerShell 7。已构建的工作区可直接运行第二条命令。非默认安装路径使用 `-Engine` 指定包含 Engine 子目录的 UE 安装根目录。
+
+```powershell
+pwsh -NoProfile -File DFX/GPUProceduralFur/build.ps1
+pwsh -NoProfile -File DFX/GPUProceduralFur/preview.ps1
+```
+
+第二条命令是可选的快捷入口，启动独立编辑器并进入已保存演示关卡的 PIE。鼠标移到绒狐上压毛，移动梳理，移开回弹。右键拖动环绕，滚轮拉近或拉远，按住 W 吹风，Home 恢复正面镜头。通过脚本启动时，结束 PIE 后预览退出。
+`preview.ps1 -Capture` 通过后台 PIE 测试正面、网格射线按压加侧风、斜侧面三个状态，截图在 Saved 目录下的 FoxIdle、FoxBrush 和 FoxSide 系列文件中。
+
+新克隆需要运行本目录 build.ps1。脚本生成 32 根条带的共享网格、导入 FBX 和数据纹理，用 DreamShader 检查并编译材质、验证 SM6，再用 DreamFX 构建模块与系统并运行漂移验证。生成的资产均位于 `Content/GPUProceduralFur` 并由 Git 忽略。
+
+## 运行时接口
+
+| User 参数 | 默认值 | 用法 |
+|---|---|---|
+| GuideCount | 5469 | 1 至 5469，修改后重置系统。2048 和 4096 可作低密度档 |
+| Wind | (0.085,0,0) | 局部风向及强度，零向量关风 |
+| BrushCenter | (0,41,0) | 局部触点，单位 cm |
+| Radius | 22 | 触摸半径，单位 cm |
+| Pressure | 0 | 0 松开，1 按压 |
+| Stroke | (1,0,0) | 局部梳理方向和强度 |
+| FoxAtlas | T_FoxStrands | 与材质共享的曲线数据，必须匹配相同的 FBX |
+
+游戏中可以参照 Source/Test_DreamFX/GPUProceduralFur/FoxDemoGameMode.cpp 在同一变换下放置隐藏的 SM_FoxHead，打开复杂碰撞查询，命中点逆变换到 Niagara 组件局部空间后传给 BrushCenter。用相邻触点差计算 Stroke，未命中时将 Pressure 置零。
+
+## 数据和着色
+
+- `RawContent/GPUProceduralFur` 包含 Blender 5.2.2 源文件 Fox.blend、头部和双眼的 SM_FoxHead.fbx、T_FoxStrands.tga。FBX 以 0.5 比例导入，材质槽依次为眼睛和头部。头部 16,576 个四边面，FurUV 对应三组可梳理的 Hair Curves。
+- 烘焙脚本根据根位置递归分组，每簇最多 32 根。整簇打乱顺序，便于降密度时保持覆盖。1024 × 2048 RGBA8 数据纹理约占 8 MiB，线性、无压缩、无 mip。前 18 行保存簇中心与方向，从第 32 行起存每根毛的 5 个控制点。坐标高低字节拆分，Alpha 分别存毛色类别和长度。不要开启 sRGB 或纹理压缩。
+- FurSeed 读取中心与静止方向。Color.rg 编码簇编号，DynamicMaterialParameter.xyz 存弹簧弯曲量，w 存宽度补偿。FurBend 按局部接触位置和风场更新各簇，毛根固定。M_FurRibbon 用 WPO 重建 175,000 根四段视向条带，另有 8 个空槽退化为点。材质使用双层切向高光、根部压暗和轮廓光。
+- 各簇共享弯曲状态，未做逐段碰撞、发丝间碰撞或 OIT。预览夜景使用程序化天空材质。模型使用局部空间，侧风过强时短毛可能穿插。
+
+## 修改 Blender 毛发
+
+保持 Violet、Vanilla、Rose 三组曲线、总数 175,000、每根 5 个点及底模坐标系。保存 Fox.blend 后执行下列命令，再运行 build.ps1。若改了底模，需同时更新 FBX。
+
+```powershell
+blender -b --factory-startup --python-exit-code 1 -P DFX/GPUProceduralFur/bake_fox.py
+```
+
+`fox.py` 是初始建模脚本，运行会覆盖 .blend 和 .fbx，并在 Saved 输出 FoxFront.png 和 FoxAngle.png。手工梳理后请先另存副本。
