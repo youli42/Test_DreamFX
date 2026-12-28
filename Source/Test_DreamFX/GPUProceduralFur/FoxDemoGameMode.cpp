@@ -351,9 +351,18 @@ void AFoxDemoController::HandleDrag(FVector2D Cursor, bool Left, bool Right, boo
     {
         const FTransform& Local = Fox->GetComponentTransform();
         const FVector Touch = Local.InverseTransformPosition(Hit.ImpactPoint);
-        const FVector Stroke = bTouching ? ((Touch-PreviousTouch)*(.006/Dt)).GetClampedToMaxSize(1.) : FVector::ZeroVector;
+        const FVector Normal = Local.InverseTransformVectorNoScale(Hit.ImpactNormal);
+        // Reject jumps between surfaces (e.g. cheek to ear). Floating motion
+        // under a stationary pointer should press the coat without combing it.
+        const FVector Travel = Touch - PreviousTouch;
+        const bool Continuous = bTouching && Travel.SizeSquared() < 28.*28.;
+        const FVector Velocity = !Continuous || Pixels < .10f ? FVector::ZeroVector :
+            FVector::VectorPlaneProject(Travel, Normal)*(.007/Dt);
+        SmoothedStroke = Continuous ? FMath::Lerp(SmoothedStroke,
+            Velocity.GetClampedToMaxSize(1.), 1.f-FMath::Exp(-31.f*Dt)) : FVector::ZeroVector;
+        const FVector Stroke = FVector::VectorPlaneProject(SmoothedStroke, Normal);
         Fox->SetVariableVec3(TEXT("User.BrushCenter"), Touch);
-        Fox->SetVariableVec3(TEXT("User.BrushNormal"), Local.InverseTransformVectorNoScale(Hit.ImpactNormal));
+        Fox->SetVariableVec3(TEXT("User.BrushNormal"), Normal);
         Fox->SetVariableVec3(TEXT("User.Stroke"), Stroke);
         Push = -Hit.ImpactNormal*2.5 + Local.TransformVectorNoScale(Stroke)*4.;
         if (!bTouching || Pixels > .35f)
@@ -452,9 +461,11 @@ void AFoxDemoController::PlayerTick(float DeltaSeconds)
         // DreamGUI dispatches queued clicks after the controller tick.
         const bool Swipe = Elapsed >= 10.15f && Elapsed < 10.75f;
         const bool Orbiting = Elapsed >= 12.15f && Elapsed < 14.3f;
-        Left = (Elapsed >= 7 && Elapsed < 9.6f) || Swipe || Orbiting;
-        Pressed = Crossed(7) || Crossed(10.15f) || Crossed(12.15f);
-        Cursor = Orbiting ? FVector2D(W*.13 + H*.14*FMath::Min(1.f, Elapsed-12.15f), H*.5) :
+        const bool Hold = Elapsed >= 5.4f && Elapsed < 6.65f;
+        Left = Hold || (Elapsed >= 7 && Elapsed < 9.6f) || Swipe || Orbiting;
+        Pressed = Crossed(5.4f) || Crossed(7) || Crossed(10.15f) || Crossed(12.15f);
+        Cursor = Hold ? FVector2D(W*.55, H*.46) :
+            Orbiting ? FVector2D(W*.13 + H*.14*FMath::Min(1.f, Elapsed-12.15f), H*.5) :
             Swipe ? FVector2D(W*(.2+.86*(Elapsed-10.15f)), H*.5) :
             FVector2D(W*(.54+.043*FMath::Sin((Elapsed-9)*2)), H*.46);
     }

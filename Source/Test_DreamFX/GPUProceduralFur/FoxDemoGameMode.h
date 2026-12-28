@@ -68,6 +68,7 @@ private:
     EDrag Drag = EDrag::None;
     FVector2D LastCursor = FVector2D::ZeroVector;
     FVector Origin = FVector::ZeroVector, PreviousTouch = FVector::ZeroVector;
+    FVector SmoothedStroke = FVector::ZeroVector;
     FVector Offset = FVector::ZeroVector, Speed = FVector::ZeroVector;
     FVector Tilt = FVector::ZeroVector, TiltRate = FVector::ZeroVector;
     FVector WindDir = FVector::ForwardVector, Expression = FVector::ZeroVector;

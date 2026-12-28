@@ -36,7 +36,7 @@ pwsh -NoProfile -File Plugins/DreamGUI/.skill/dui.ps1 compile DreamSource/UI/GPU
 | H | 显示或隐藏界面 |
 | R / Home | 恢复正面、紫罗兰、标准档与触摸模式，重置动态效果 |
 
-运行 `preview.ps1 -Capture` 可在后台 PIE 按按钮中心坐标回放 DreamGUI 点击和场景拖动，检查按压、表情、风强、配色和密度，在 Saved 下生成 FoxIdle、FoxBrush、FoxWind、FoxSide、FoxEar、FoxFace、FoxAmber、FoxRose、FoxIce、FoxTangent、FoxRestored 截图。回放绕过物理键鼠，使用与手动操作相同的拾取和响应逻辑。
+运行 `preview.ps1 -Capture` 可在后台 PIE 按按钮中心坐标回放 DreamGUI 点击和场景拖动，检查按压、表情、风强、配色和密度，在 Saved 下生成 FoxIdle、FoxHold、FoxBrush、FoxWind、FoxSide、FoxEar、FoxFace、FoxAmber、FoxRose、FoxIce、FoxTangent、FoxRestored 截图。回放绕过物理键鼠，使用与手动操作相同的拾取和响应逻辑。
 
 ## 运行时接口
 
@@ -55,7 +55,7 @@ pwsh -NoProfile -File Plugins/DreamGUI/.skill/dui.ps1 compile DreamSource/UI/GPU
 | Stroke | (1,0,0) | 局部梳理方向和强度 |
 | FoxAtlas | T_FoxStrands | 与材质共享的曲线数据，必须匹配相同的 FBX |
 
-游戏中可以参照 Source/Test_DreamFX/GPUProceduralFur/FoxDemoGameMode.cpp 在同一变换下放置隐藏的 SM_FoxHead，打开复杂碰撞查询，命中点逆变换到 Niagara 组件局部空间后传给 BrushCenter。用相邻触点差计算 Stroke，未命中时将 Pressure 置零。
+游戏中可以参照 Source/Test_DreamFX/GPUProceduralFur/FoxDemoGameMode.cpp 在同一变换下放置隐藏的 SM_FoxHead，打开复杂碰撞查询，命中点逆变换到 Niagara 组件局部空间后传给 BrushCenter。将相邻触点差投影到表面切平面并平滑，得到 Stroke。指针停住时停止梳理，跨越 28 cm 以上时重新起笔，未命中时将 Pressure 置零。
 
 ## 数据和着色
 

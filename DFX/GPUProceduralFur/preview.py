@@ -18,7 +18,7 @@ levels.editor_request_begin_play()
 started = time.monotonic()
 playing = False
 frame = 0
-shots = [(5, "Idle"), (9, "Brush"), (10.6, "Wind"), (14, "Side"), (16, "Ear"), (18, "Face"),
+shots = [(5, "Idle"), (6.1, "Hold"), (9, "Brush"), (10.6, "Wind"), (14, "Side"), (16, "Ear"), (18, "Face"),
          (22.3, "Amber"), (23.9, "Rose"), (26, "Ice"), (28, "Tangent"), (31, "Restored")]
 coats = {"Amber": (1, 16384), "Rose": (2, 16384), "Ice": (3, 5469), "Tangent": (4, 5469)}
 
@@ -61,10 +61,13 @@ def tick(dt):
                 gust = fx.get_variable_float("User.Gust")[0]
                 eyes = fx.get_variable_vec3("User.Expression")[0]
                 ue.log(f"FoxDemo {name} palette={palette} guides={count} pressure={pressure} gust={gust} eyes={eyes}")
-                assert (pressure > 0) == (name == "Brush"), name
+                assert (pressure > 0) == (name in ("Brush", "Hold")), name
                 assert (gust > 0.5) == (name == "Wind"), name
                 if name in ("Idle", "Face"):
                     assert gust == 0 and eyes.x == eyes.y == eyes.z == 0, "Interaction did not settle"
+                if name == "Hold":
+                    stroke = fx.get_variable_vec3("User.Stroke")[0]
+                    assert stroke.x == stroke.y == stroke.z == 0, stroke
                 if name == "Brush":
                     assert eyes.x > 0.8, eyes
                 elif name == "Wind":
