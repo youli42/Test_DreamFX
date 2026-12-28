@@ -23,3 +23,4 @@ foreach ($file in 'NM/FurSeed.dfm','NM/FurBend.dfm','NS_GPUProceduralFur.dfs') {
     Invoke-FurCommandlet -run=DreamFX "-File=$PSScriptRoot/Niagara/$file" -Force
 }
 Invoke-FurCommandlet -run=DreamFX "-File=$PSScriptRoot/Niagara/NS_GPUProceduralFur.dfs" -Verify
+Invoke-FurCommandlet -run=DreamUICompileWidgets "-Manifest=DreamSource/UI/GPUProceduralFur/widgets.json"

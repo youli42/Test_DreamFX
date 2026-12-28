@@ -1,0 +1,8 @@
+{
+    "widgets": [
+        {
+            "asset": "/Game/GPUProceduralFur/UI/WBP_FoxPanel",
+            "source": "GPUProceduralFur/FoxPanel.dui"
+        }
+    ]
+}

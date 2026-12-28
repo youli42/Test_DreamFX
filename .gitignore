@@ -69,6 +69,8 @@ ue-mcp.local.yml
 
 # Dream Shader/FX 文件
 !/DreamSource/Shader/**/*.ds*
+!/DreamSource/UI/**/*.dui
+!/DreamSource/UI/GPUProceduralFur/widgets.json
 !/DreamSource/Shader/.dreampass/**
 !/DFX/**/*
 # 生成的模块索引（dfx.ps1 index 可随时重建）

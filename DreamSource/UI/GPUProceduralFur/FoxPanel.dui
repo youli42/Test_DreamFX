@@ -1,0 +1,124 @@
+class /Game/GPUProceduralFur/UI/WBP_FoxPanel
+
+style FillRect {
+    AnchorData.AnchorMin = (0, 0)
+    AnchorData.AnchorMax = (1, 1)
+    AnchorData.SizeDelta = (0, 0)
+}
+
+style Caption : FillRect {
+    Font = /DreamGUI/DefaultFont_DistanceField
+    FontSize = 18
+    Color = #FBF6FF
+    HAlign = Center
+    bRaycastTarget = false
+}
+
+style Tray {
+    BodyColor = #100D31E8
+    CornerRadiusUnitMode = Value
+    CornerRadius = (29, 29, 29, 29)
+    bEnableBorder = true
+    BorderWidthUnitMode = Value
+    BorderWidth = 1
+    BorderColor = #DECFFF55
+    AnchorData.SizeDelta = (396, 58)
+    bRaycastTarget = true
+}
+
+style Key {
+    BodyColor = #302754
+    CornerRadiusUnitMode = Value
+    CornerRadius = (22, 22, 22, 22)
+    AnchorData.AnchorMin = (0.5, 0.5)
+    AnchorData.AnchorMax = (0.5, 0.5)
+    AnchorData.SizeDelta = (90, 44)
+    bRaycastTarget = true
+}
+
+Widget Root : FillRect {
+    RectBlock Legend {
+        AnchorData.AnchorMin = (0, 1)
+        AnchorData.AnchorMax = (0, 1)
+        AnchorData.Pivot = (0, 1)
+        AnchorData.AnchoredPosition = (24, -22)
+        AnchorData.SizeDelta = (272, 72)
+        CornerRadiusUnitMode = Value
+        CornerRadius = (18, 18, 18, 18)
+        BodyColor = #100D31CC
+        bRaycastTarget = false
+    }
+    Text Title : Caption {
+        AnchorData.AnchorMin = (0, 1)
+        AnchorData.AnchorMax = (0, 1)
+        AnchorData.Pivot = (0, 1)
+        AnchorData.AnchoredPosition = (41, -29)
+        AnchorData.SizeDelta = (220, 32)
+        HAlign = Left
+        FontSize = 22
+        Text = "绒狐   /   MOON FOX"
+    }
+    Text Hint : Caption {
+        AnchorData.AnchorMin = (0, 1)
+        AnchorData.AnchorMax = (0, 1)
+        AnchorData.Pivot = (0, 1)
+        AnchorData.AnchoredPosition = (41, -60)
+        AnchorData.SizeDelta = (238, 26)
+        HAlign = Left
+        Color = #DED4FF
+        FontSize = 16
+        Text = "按住绒毛轻抚，拖动空白处环绕"
+    }
+    RectBlock Views : Tray {
+        AnchorData.AnchorMin = (1, 1)
+        AnchorData.AnchorMax = (1, 1)
+        AnchorData.Pivot = (1, 1)
+        AnchorData.AnchoredPosition = (-24, -22)
+        RectBlock Front : Key {
+            AnchorData.AnchoredPosition = (-144, 0)
+            + UIButton { TransitionType = None }
+            Text FrontLabel : Caption { Text = "正面" }
+        }
+        RectBlock Ear : Key {
+            AnchorData.AnchoredPosition = (-48, 0)
+            + UIButton { TransitionType = None }
+            Text EarLabel : Caption { Text = "耳朵" }
+        }
+        RectBlock Face : Key {
+            AnchorData.AnchoredPosition = (48, 0)
+            + UIButton { TransitionType = None }
+            Text FaceLabel : Caption { Text = "脸部" }
+        }
+        RectBlock Reset : Key {
+            AnchorData.AnchoredPosition = (144, 0)
+            + UIButton { TransitionType = None }
+            Text ResetLabel : Caption { Text = "重置" }
+        }
+    }
+    RectBlock Tools : Tray {
+        AnchorData.AnchorMin = (0.5, 0)
+        AnchorData.AnchorMax = (0.5, 0)
+        AnchorData.Pivot = (0.5, 0)
+        AnchorData.AnchoredPosition = (0, 22)
+        RectBlock Touch : Key {
+            AnchorData.AnchoredPosition = (-144, 0)
+            + UIButton { TransitionType = None }
+            Text TouchLabel : Caption { Text = "抚摸" }
+        }
+        RectBlock Orbit : Key {
+            AnchorData.AnchoredPosition = (-48, 0)
+            + UIButton { TransitionType = None }
+            Text OrbitLabel : Caption { Text = "环绕" }
+        }
+        RectBlock Wind : Key {
+            AnchorData.AnchoredPosition = (48, 0)
+            + UIButton { TransitionType = None }
+            Text WindLabel : Caption { Text = "划风" }
+        }
+        RectBlock Blow : Key {
+            AnchorData.AnchoredPosition = (144, 0)
+            + UIButton { TransitionType = None }
+            Text BlowLabel : Caption { Text = "阵风" }
+        }
+    }
+}
