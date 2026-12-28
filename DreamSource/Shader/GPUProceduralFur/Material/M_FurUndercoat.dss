@@ -1,6 +1,18 @@
 #pragma material(Domain = Surface, ShadingModel = Unlit, BlendMode = Opaque, bUsedWithNiagaraMeshParticles = true)
 
+/// @custom
+float3 CoatTint(float3 vertex, float palette)
+{
+    // Only recolor the violet region. Vanilla and rose keep their baked tones.
+    float mask = saturate((vertex.b-vertex.r)*4.24);
+    float3 dye = float3(.113,.014,.41);
+    if (palette == 1) dye = float3(.38,.046,.013);
+    if (palette == 2) dye = float3(.45,.026,.14);
+    if (palette == 3) dye = float3(.016,.12,.44);
+    return lerp(vertex*.73,dye*.67,mask);
+}
+
 export void M_FurUndercoat(inout material m)
 {
-    m.EmissiveColor = UE.VertexColor().rgb * 0.46 + float3(0.015,0.004,0.039);
+    m.EmissiveColor = CoatTint(UE.VertexColor().rgb, UE.DynamicParameter().A);
 }

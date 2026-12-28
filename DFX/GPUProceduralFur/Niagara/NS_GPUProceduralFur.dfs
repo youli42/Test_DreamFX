@@ -3,7 +3,8 @@ System(Name="GPUProceduralFur/Niagara/NS_GPUProceduralFur", Root="Game")
     Settings = { FixedBounds = box(-100,-100,-100,100,100,100); }
     Properties = {
         DI<Texture> FoxAtlas = "{\"Texture\":\"/Game/GPUProceduralFur/Mesh/T_FoxStrands.T_FoxStrands\"}";
-        int GuideCount = 5469 [ Group="Fur", Desc="1–5469 簇，每簇最多 32 根毛，变更后重置系统" ];
+        int GuideCount = 8192 [ Group="Fur", Desc="1–16407 簇，每簇最多 32 根毛，变更后重置系统" ];
+        float Palette = 0.0 [ Group="Fur", Desc="0 紫罗兰，1 橘狐，2 玫粉，3 冰蓝，4 毛流" ];
         Vector Wind = (0.085,0.0,0.0) [ Group="Fur" ];
         Vector BrushCenter = (0.0,41.0,0.0) [ Group="Brush", Desc="局部坐标，厘米" ];
         Vector Stroke = (1.0,0.0,0.0) [ Group="Brush" ];
@@ -26,7 +27,7 @@ System(Name="GPUProceduralFur/Niagara/NS_GPUProceduralFur", Root="Game")
             Vector Particles.Scale = (1.0,1.0,1.0);
         }
         ParticleUpdate = {
-            Vector4 Particles.DynamicMaterialParameter = hlsl { float4(User.Expression, 0.0) };
+            Vector4 Particles.DynamicMaterialParameter = hlsl { float4(User.Expression, User.Palette) };
         }
         MeshRenderer Core
         {
@@ -54,7 +55,7 @@ System(Name="GPUProceduralFur/Niagara/NS_GPUProceduralFur", Root="Game")
             /Game/GPUProceduralFur/Niagara/NM/FurBend(
                 Wind = User.Wind, BrushCenter = User.BrushCenter, Stroke = User.Stroke,
                 BrushNormal = User.BrushNormal, Inertia = User.Inertia, Gust = User.Gust,
-                Radius = User.Radius, Pressure = User.Pressure);
+                Palette = User.Palette, Radius = User.Radius, Pressure = User.Pressure);
         }
         MeshRenderer Tufts
         {

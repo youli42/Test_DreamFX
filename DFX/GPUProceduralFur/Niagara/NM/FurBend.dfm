@@ -8,6 +8,7 @@ Module(Name="GPUProceduralFur/Niagara/NM/FurBend", Root="Game")
         Vector BrushNormal = (0.0,1.0,0.0);
         Vector Inertia = (0.0,0.0,0.0);
         float Gust = 0.0;
+        float Palette = 0.0;
         float Radius = 28.0;
         float Pressure = 0.0;
     }
@@ -16,6 +17,7 @@ Module(Name="GPUProceduralFur/Niagara/NM/FurBend", Root="Game")
         float Particles.Age;
         Particles.Age += dt;
         float t = Particles.Age;
+        Particles.Color = float4(Particles.Color.xy,clamp(Palette,0.0,4.0)*0.25,1.0);
         Vector Particles.FurAxis;
         float3 n = Particles.FurAxis;
         float3 delta = Particles.Position - BrushCenter;
@@ -30,7 +32,9 @@ Module(Name="GPUProceduralFur/Niagara/NM/FurBend", Root="Game")
         float3 dir = Wind*rsqrt(max(0.0001,dot(Wind,Wind)));
         float wave = 4.6*t - dot(Particles.Position,dir)*0.075;
         float3 flutter = float3(cos(wave*1.7+t),sin(wave*1.9+t*1.3),cos(wave*1.5-t));
-        float3 target = Wind*(0.68+0.32*sin(wave)) + flutter*(0.078*Gust) + Inertia + float3(0,0,-0.055);
+        // Adjacent ribbons do not all flutter in phase.
+        float phase = frac(dot(Particles.Color.xy,float2(191.17,93.41)))*6.283185;
+        float3 target = Wind*(0.68+0.32*sin(wave)) + flutter*(0.078*Gust) + sin(phase+7.0*t)*float3(0.008,0.004,0.012)*(1.0+Gust) + Inertia + float3(0,0,-0.055);
         target -= n*dot(n,target);
         target += mask*brush;
         target *= rsqrt(1.0+dot(target,target));

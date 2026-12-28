@@ -7,7 +7,8 @@ Module(Name="GPUProceduralFur/Niagara/NM/FurSeed", Root="Game")
     }
     Body = {
         // 每个粒子对应一簇。前 18 行分别存中心位置的高低字节和静止毛流。
-        int i = ExecIndex();
+        int index = ExecIndex();
+        int i = index - (index/5469)*5469;
         int x = i - (i/1024)*1024;
         int y = i / 1024;
         float4 hi;
@@ -20,8 +21,8 @@ Module(Name="GPUProceduralFur/Niagara/NM/FurSeed", Root="Game")
         Vector Particles.FurAxis = normalize(dir.xyz*2.0-1.0);
         Particles.Scale = float3(1,1,1);
         // 两个归一化字节传簇编号，避免低精度颜色通道丢失整数位。
-        Particles.Color = float4(float(i-(i/256)*256)/255.0,float(i/256)/255.0,0,1);
-        float width = pow(5469.0/max(1.0,float(Count)),0.36);
+        Particles.Color = float4(float(index-(index/256)*256)/255.0,float(index/256)/255.0,0,1);
+        float width = pow(5469.0/max(1.0,float(Count)),0.52);
         Particles.DynamicMaterialParameter = float4(0,0,0,width);
         float Particles.Age = 0.0;
         Particles.Velocity = float3(0,0,0);
