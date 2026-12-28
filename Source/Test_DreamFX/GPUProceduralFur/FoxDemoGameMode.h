@@ -35,8 +35,12 @@ private:
 
     UPROPERTY(Transient)
     TObjectPtr<class UDreamUserWidget> Panel;
-    enum class EAction { Front, Ear, Face, Reset, Touch, Orbit, Wind, Blow, None };
+    enum class EAction { Front, Ear, Face, Reset, Touch, Orbit, Wind, Blow, Options,
+        Violet, Amber, Rose, Ice, Tangent, Light, Normal, Ultra, None };
     EAction ActiveView = EAction::Front, Hovered = EAction::None;
+    EAction Coat = EAction::Violet, Quality = EAction::Normal;
+    bool bOptionsOpen = false;
+    void ApplyCoat(bool Rebuild);
     void CreatePanel();
     void RefreshPanel();
     void UpdatePointer(float Dt, bool Swiping);

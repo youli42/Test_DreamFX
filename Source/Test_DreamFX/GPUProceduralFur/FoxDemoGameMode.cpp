@@ -48,6 +48,7 @@ void AFoxDemoController::BeginPlay()
     bShowMouseCursor = !bCapture;
     SetInputMode(FInputModeGameAndUI().SetHideCursorDuringCapture(false)
         .SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock));
+    ApplyCoat(true);
     CreatePanel();
     UE_LOG(LogTemp, Display, TEXT("FoxDemo ready: %s"), *GetWorld()->GetMapName());
 }
@@ -65,7 +66,22 @@ namespace
 {
     // IDs from FoxPanel.dui in EAction order.
     const FName FoxKeys[] = { TEXT("Front"), TEXT("Ear"), TEXT("Face"), TEXT("Reset"),
-        TEXT("Touch"), TEXT("Orbit"), TEXT("Wind"), TEXT("Blow") };
+        TEXT("Touch"), TEXT("Orbit"), TEXT("Wind"), TEXT("Blow"), TEXT("Options"),
+        TEXT("Violet"), TEXT("Amber"), TEXT("Rose"), TEXT("Ice"), TEXT("Tangent"),
+        TEXT("Light"), TEXT("Normal"), TEXT("Ultra") };
+}
+
+void AFoxDemoController::ApplyCoat(bool Rebuild)
+{
+    Fox->SetVariableFloat(TEXT("User.Palette"), float(int32(Coat)-int32(EAction::Violet)));
+    if (Rebuild)
+    {
+        Fox->SetVariableInt(TEXT("User.GuideCount"), Quality == EAction::Light ? 5469 :
+            Quality == EAction::Ultra ? 16384 : 8192);
+        Fox->ReinitializeSystem();
+        bSyncParameters = true;
+    }
+    RefreshPanel();
 }
 
 void AFoxDemoController::CreatePanel()
@@ -144,6 +160,8 @@ void AFoxDemoController::UpdatePointer(float Dt, bool Swiping)
 void AFoxDemoController::RefreshPanel()
 {
     if (!Panel) return;
+    if (UDreamWidget* Choices = Panel->GetWidgetFromName(TEXT("Choices")))
+        Choices->SetShown(bOptionsOpen);
     const EAction Mode = Tool == ETool::Touch ? EAction::Touch :
         Tool == ETool::Wind ? EAction::Wind : EAction::Orbit;
     for (int32 Index = 0; Index < UE_ARRAY_COUNT(FoxKeys); ++Index)
@@ -152,7 +170,8 @@ void AFoxDemoController::RefreshPanel()
         if (auto* Key = Node ? Node->GetVisual<UDreamRectBlock>() : nullptr)
         {
             const EAction Action = EAction(Index);
-            const bool Selected = Action == Mode || Action == ActiveView;
+            const bool Selected = Action == Mode || Action == ActiveView || Action == Coat ||
+                Action == Quality || (Action == EAction::Options && bOptionsOpen);
             Key->SetBodyColor(Selected ? FColor(115,78,184) : Action == Hovered ?
                 FColor(90,72,136) : Action == EAction::Blow ? FColor(124,65,107) : FColor(48,39,84));
         }
@@ -170,6 +189,27 @@ void AFoxDemoController::RunAction(EAction Action)
     if (bCapture) UE_LOG(LogTemp, Display, TEXT("FoxDemo UI %s"), *FoxKeys[int32(Action)].ToString());
     switch (Action)
     {
+    case EAction::Options:
+        bOptionsOpen = !bOptionsOpen;
+        RefreshPanel();
+        break;
+    case EAction::Violet:
+    case EAction::Amber:
+    case EAction::Rose:
+    case EAction::Ice:
+    case EAction::Tangent:
+        Coat = Action;
+        ApplyCoat(false);
+        break;
+    case EAction::Light:
+    case EAction::Normal:
+    case EAction::Ultra:
+        if (Quality != Action)
+        {
+            Quality = Action;
+            ApplyCoat(true);
+        }
+        break;
     case EAction::Touch: SetTool(ETool::Touch); break;
     case EAction::Orbit: SetTool(ETool::Orbit); break;
     case EAction::Wind: SetTool(ETool::Wind); break;
@@ -179,8 +219,10 @@ void AFoxDemoController::RunAction(EAction Action)
     case EAction::Reset:
         Gust = EyeTime = 0;
         Offset = Speed = Tilt = TiltRate = Expression = FVector::ZeroVector;
-        Fox->ReinitializeSystem();
-        bSyncParameters = true;
+        Coat = EAction::Violet;
+        Quality = EAction::Normal;
+        bOptionsOpen = false;
+        ApplyCoat(true);
         SetTool(ETool::Touch);
         SetShot(1);
         break;
@@ -397,6 +439,16 @@ void AFoxDemoController::PlayerTick(float DeltaSeconds)
         if (Crossed(15)) ReplayClick(EAction::Ear);
         if (Crossed(17)) ReplayClick(EAction::Face);
         if (Crossed(19)) ReplayClick(EAction::Front);
+        if (Crossed(20)) ReplayClick(EAction::Options);
+        if (Crossed(20.5f)) ReplayClick(EAction::Amber);
+        if (Crossed(21)) ReplayClick(EAction::Ultra);
+        if (Crossed(23)) ReplayClick(EAction::Rose);
+        if (Crossed(24.5f)) ReplayClick(EAction::Light);
+        if (Crossed(25)) ReplayClick(EAction::Ice);
+        if (Crossed(27)) ReplayClick(EAction::Tangent);
+        if (Crossed(29)) ReplayClick(EAction::Violet);
+        if (Crossed(29.5f)) ReplayClick(EAction::Normal);
+        if (Crossed(30)) ReplayClick(EAction::Options);
         // DreamGUI dispatches queued clicks after the controller tick.
         const bool Swipe = Elapsed >= 10.15f && Elapsed < 10.75f;
         const bool Orbiting = Elapsed >= 12.15f && Elapsed < 14.3f;
@@ -408,6 +460,7 @@ void AFoxDemoController::PlayerTick(float DeltaSeconds)
     }
     else
     {
+        if (WasInputKeyJustPressed(EKeys::I)) RunAction(EAction::Options);
         if (Panel && WasInputKeyJustPressed(EKeys::H))
             Panel->SetVisibility(Panel->GetShown() ? EDreamWidgetVisibility::Collapsed : EDreamWidgetVisibility::Visible);
         if (WasInputKeyJustPressed(EKeys::T)) SetTool(Tool == ETool::Touch ? ETool::Orbit : ETool::Touch);

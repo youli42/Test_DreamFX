@@ -32,16 +32,18 @@ pwsh -NoProfile -File Plugins/DreamGUI/.skill/dui.ps1 compile DreamSource/UI/GPU
 | 划风模式左拖 / B | 沿屏幕拖动方向吹风，或随机从左、右吹一次。毛尖和身体随风摆动，松开后衰减 |
 | 右键拖动 / 滚轮 | 平移 / 缩放 |
 | 1 / 2 / 3 | 正面 / 耳朵 / 脸部，拖动或滚轮可中断过渡 |
+| I / 设置 | 展开或收起配色和密度。切色保留动态，切密度重新生成毛簇。毛流视图用 RGB 显示局部切向 |
 | H | 显示或隐藏界面 |
-| R / Home | 恢复正面、触摸模式并重置动态效果 |
+| R / Home | 恢复正面、紫罗兰、标准档与触摸模式，重置动态效果 |
 
-运行 `preview.ps1 -Capture` 可在后台 PIE 按按钮中心坐标回放 DreamGUI 点击和场景拖动，检查按压、表情和风强，在 Saved 下生成 FoxIdle、FoxBrush、FoxWind、FoxSide、FoxEar、FoxFace 截图。回放绕过物理键鼠，使用与手动操作相同的拾取和响应逻辑。
+运行 `preview.ps1 -Capture` 可在后台 PIE 按按钮中心坐标回放 DreamGUI 点击和场景拖动，检查按压、表情、风强、配色和密度，在 Saved 下生成 FoxIdle、FoxBrush、FoxWind、FoxSide、FoxEar、FoxFace、FoxAmber、FoxRose、FoxIce、FoxTangent、FoxRestored 截图。回放绕过物理键鼠，使用与手动操作相同的拾取和响应逻辑。
 
 ## 运行时接口
 
 | User 参数 | 默认值 | 用法 |
 |---|---|---|
-| GuideCount | 5469 | 1 至 5469，修改后重置系统。2048 和 4096 可作低密度档 |
+| GuideCount | 8192 | 1 至 16407，修改后重置系统。轻量、标准、精细分别用 5469、8192、16384 个毛簇 |
+| Palette | 0 | 0 紫罗兰，1 橘狐，2 玫粉，3 冰蓝，4 毛流诊断 |
 | Wind | (0.085,0,0) | 局部风向及强度，零向量关风 |
 | BrushCenter | (0,41,0) | 局部触点，单位 cm |
 | BrushNormal | (0,1,0) | 局部接触法线 |
@@ -59,7 +61,7 @@ pwsh -NoProfile -File Plugins/DreamGUI/.skill/dui.ps1 compile DreamSource/UI/GPU
 
 - `RawContent/GPUProceduralFur` 包含 Blender 5.2.2 源文件 Fox.blend、头部和双眼的 SM_FoxHead.fbx、T_FoxStrands.tga。FBX 以 0.5 比例导入，材质槽依次为眼睛和头部。头部 16,576 个四边面，FurUV 对应三组可梳理的 Hair Curves。
 - 烘焙脚本根据根位置递归分组，每簇最多 32 根。整簇打乱顺序，便于降密度时保持覆盖。1024 × 2048 RGBA8 数据纹理约占 8 MiB，线性、无压缩、无 mip。前 18 行保存簇中心与方向，从第 32 行起存每根毛的 5 个控制点。坐标高低字节拆分，Alpha 分别存毛色类别和长度。不要开启 sRGB 或纹理压缩。
-- FurSeed 读取中心与静止方向。Color.rg 编码簇编号，DynamicMaterialParameter.xyz 存弹簧弯曲量，w 存宽度补偿。FurBend 按局部接触位置和风场更新各簇，毛根固定。M_FurRibbon 用 WPO 重建 175,000 根四段视向条带，另有 8 个空槽退化为点。材质使用双层切向高光、根部压暗和轮廓光。
+- FurSeed 读取中心与静止方向。Color.rg 编码实例编号，b 编码配色，DynamicMaterialParameter.xyz 存弹簧弯曲量，w 存宽度补偿。FurBend 按局部接触位置和风场更新各簇，毛根固定。M_FurRibbon 用 WPO 重建四段视向条带。原始 5,469 簇对应 175,000 根烘焙曲线。增加的簇循环读取曲线，用实例编号生成稳定的根部偏移和毛尖发散，随密度补偿条带宽度。按当前图集扣除末组空槽，轻量、标准和精细档分别绘制 175,000、262,128 和 524,264 根。精细档的几何开销约为标准档两倍。材质使用双层切向高光、根部压暗和轮廓光。
 - 各簇共享弯曲状态，未做逐段碰撞、发丝间碰撞或 OIT。预览夜景使用程序化天空材质。模型使用局部空间，侧风过强时短毛可能穿插。
 
 ## 修改 Blender 毛发

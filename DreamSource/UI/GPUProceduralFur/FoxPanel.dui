@@ -125,29 +125,90 @@ Widget Root : FillRect {
         }
     }
     RectBlock Tools : Tray {
+        AnchorData.SizeDelta = (492, 58)
         AnchorData.AnchorMin = (0.5, 0)
         AnchorData.AnchorMax = (0.5, 0)
         AnchorData.Pivot = (0.5, 0)
         AnchorData.AnchoredPosition = (0, 22)
         RectBlock Touch : Key {
-            AnchorData.AnchoredPosition = (-144, 0)
+            AnchorData.AnchoredPosition = (-192, 0)
             + UIButton { TransitionType = None }
             Text TouchLabel : Caption { Text = "抚摸" }
         }
         RectBlock Orbit : Key {
-            AnchorData.AnchoredPosition = (-48, 0)
+            AnchorData.AnchoredPosition = (-96, 0)
             + UIButton { TransitionType = None }
             Text OrbitLabel : Caption { Text = "环绕" }
         }
         RectBlock Wind : Key {
-            AnchorData.AnchoredPosition = (48, 0)
+            AnchorData.AnchoredPosition = (0, 0)
             + UIButton { TransitionType = None }
             Text WindLabel : Caption { Text = "划风" }
         }
         RectBlock Blow : Key {
-            AnchorData.AnchoredPosition = (144, 0)
+            AnchorData.AnchoredPosition = (96, 0)
             + UIButton { TransitionType = None }
             Text BlowLabel : Caption { Text = "阵风" }
+        }
+        RectBlock Options : Key {
+            AnchorData.AnchoredPosition = (192, 0)
+            + UIButton { TransitionType = None }
+            Text OptionsLabel : Caption { Text = "设置  I" }
+        }
+    }
+    RectBlock Choices : Tray {
+        AnchorData.SizeDelta = (492, 110)
+        AnchorData.AnchorMin = (0.5, 0)
+        AnchorData.AnchorMax = (0.5, 0)
+        AnchorData.Pivot = (0.5, 0)
+        AnchorData.AnchoredPosition = (0, 88)
+        RectBlock Violet : Key {
+            AnchorData.SizeDelta = (90, 44)
+            AnchorData.AnchoredPosition = (-192, 25)
+            + UIButton { TransitionType = None }
+            Text VioletLabel : Caption { Text = "紫罗兰" }
+        }
+        RectBlock Amber : Key {
+            AnchorData.SizeDelta = (90, 44)
+            AnchorData.AnchoredPosition = (-96, 25)
+            + UIButton { TransitionType = None }
+            Text AmberLabel : Caption { Text = "橘狐" }
+        }
+        RectBlock Rose : Key {
+            AnchorData.SizeDelta = (90, 44)
+            AnchorData.AnchoredPosition = (0, 25)
+            + UIButton { TransitionType = None }
+            Text RoseLabel : Caption { Text = "玫粉" }
+        }
+        RectBlock Ice : Key {
+            AnchorData.SizeDelta = (90, 44)
+            AnchorData.AnchoredPosition = (96, 25)
+            + UIButton { TransitionType = None }
+            Text IceLabel : Caption { Text = "冰蓝" }
+        }
+        RectBlock Tangent : Key {
+            AnchorData.SizeDelta = (90, 44)
+            AnchorData.AnchoredPosition = (192, 25)
+            + UIButton { TransitionType = None }
+            Text TangentLabel : Caption { Text = "毛流" }
+        }
+        RectBlock Light : Key {
+            AnchorData.SizeDelta = (154, 44)
+            AnchorData.AnchoredPosition = (-160, -25)
+            + UIButton { TransitionType = None }
+            Text LightLabel : Caption { Text = "轻量 17.5万" }
+        }
+        RectBlock Normal : Key {
+            AnchorData.SizeDelta = (154, 44)
+            AnchorData.AnchoredPosition = (0, -25)
+            + UIButton { TransitionType = None }
+            Text NormalLabel : Caption { Text = "标准 26.2万" }
+        }
+        RectBlock Ultra : Key {
+            AnchorData.SizeDelta = (154, 44)
+            AnchorData.AnchoredPosition = (160, -25)
+            + UIButton { TransitionType = None }
+            Text UltraLabel : Caption { Text = "精细 52.4万" }
         }
     }
 }

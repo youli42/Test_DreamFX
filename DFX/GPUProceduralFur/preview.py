@@ -18,7 +18,9 @@ levels.editor_request_begin_play()
 started = time.monotonic()
 playing = False
 frame = 0
-shots = [(5, "Idle"), (9, "Brush"), (10.6, "Wind"), (14, "Side"), (16, "Ear"), (18, "Face")]
+shots = [(5, "Idle"), (9, "Brush"), (10.6, "Wind"), (14, "Side"), (16, "Ear"), (18, "Face"),
+         (22.3, "Amber"), (23.9, "Rose"), (26, "Ice"), (28, "Tangent"), (31, "Restored")]
+coats = {"Amber": (1, 16384), "Rose": (2, 16384), "Ice": (3, 5469), "Tangent": (4, 5469)}
 
 
 def finish():
@@ -52,10 +54,13 @@ def tick(dt):
                 fx = subject.get_component_by_class(ue.NiagaraComponent)
                 camera = gameplay.get_all_actors_with_tag(game, ue.Name("FoxCamera"))[0]
                 offset = camera.get_actor_location() - subject.get_actor_location()
+                palette = fx.get_variable_float("User.Palette")[0]
+                count = fx.get_variable_int("User.GuideCount")[0]
+                assert (palette, count) == coats.get(name, (0, 8192)), (name, palette, count)
                 pressure = fx.get_variable_float("User.Pressure")[0]
                 gust = fx.get_variable_float("User.Gust")[0]
                 eyes = fx.get_variable_vec3("User.Expression")[0]
-                ue.log(f"FoxDemo {name} pressure={pressure} gust={gust} eyes={eyes}")
+                ue.log(f"FoxDemo {name} palette={palette} guides={count} pressure={pressure} gust={gust} eyes={eyes}")
                 assert (pressure > 0) == (name == "Brush"), name
                 assert (gust > 0.5) == (name == "Wind"), name
                 if name in ("Idle", "Face"):
@@ -73,7 +78,7 @@ def tick(dt):
                 path = (output / f"Fox{name}.png").as_posix()
                 ue.SystemLibrary.execute_console_command(game, f'HighResShot 2 filename="{path}"')
                 frame += 1
-            if elapsed > 20:
+            if elapsed > 33:
                 finish()
     except Exception:
         ue.log_error(traceback.format_exc())
