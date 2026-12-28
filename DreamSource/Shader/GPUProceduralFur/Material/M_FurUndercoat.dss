@@ -1,0 +1,6 @@
+#pragma material(Domain = Surface, ShadingModel = Unlit, BlendMode = Opaque, bUsedWithNiagaraMeshParticles = true)
+
+export void M_FurUndercoat(inout material m)
+{
+    m.EmissiveColor = UE.VertexColor().rgb * 0.46 + float3(0.015,0.004,0.039);
+}

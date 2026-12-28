@@ -1,0 +1,75 @@
+#pragma material(Domain = Surface, ShadingModel = Unlit, BlendMode = Opaque, TwoSided = true, bUsedWithNiagaraMeshParticles = true)
+
+/// @default /Game/GPUProceduralFur/Mesh/T_FoxStrands
+/// @sampler LinearColor
+static const Texture2D FoxCurves;
+/// @slider 0.02 0.3
+uniform float HalfWidthCm = 0.119;
+uniform float3 RootTint = float3(0.043,0.008,0.265);
+uniform float3 TipTint = float3(0.63,0.325,1.0);
+
+// 32 roots per instance. Each row of 1024 roots occupies ten rows of RGBA8.
+// The two bytes per coordinate preserve submillimetre alignment with the FBX.
+/// @custom
+float3 ExpandPatch(Texture2D atlas, float2 uv, float2 key, float3 bend, float3 view, float width)
+{
+    int patchID = int(round(key.x*255)) + int(round(key.y*255))*256;
+    int id = int(floor(uv.x*0.5));
+    int hair = patchID*32 + id;
+    int2 anchor = int2(patchID%1024,patchID/1024);
+    float3 center = atlas.Load(int3(anchor,0)).rgb*256 + atlas.Load(int3(anchor+int2(0,6),0)).rgb;
+    int2 block = int2(hair%1024,32+10*(hair/1024));
+    float t = saturate(uv.y);
+    int row = int(round(4*t));
+    int2 at = block + int2(0,row*2);
+    float4 high = atlas.Load(int3(at,0));
+    float4 low = atlas.Load(int3(at+int2(0,1),0));
+    if (high.a < 0.01 || patchID >= 5469) return float3(0,0,0);
+    float3 p = high.rgb*256+low.rgb;
+    int2 other = at + int2(0,row==4 ? -2 : 2);
+    float3 q = atlas.Load(int3(other,0)).rgb*256 + atlas.Load(int3(other+int2(0,1),0)).rgb;
+    float lengthCm = low.a*255.0/12.0;
+    float3 tangent = normalize((q-p)*(row==4 ? -1.0 : 1.0) + 0.78*lengthCm*t*bend);
+    float3 across = cross(tangent,view);
+    across *= rsqrt(max(dot(across,across),0.00001));
+    float side = (uv.x-id*2)*2-1;
+    float3 offset = (p-center)*(255.0/400.0) + bend*(lengthCm*t*t);
+    return offset + across*side*width*(1.0-0.95*t*t);
+}
+
+/// @custom
+float3 ShadeFur(Texture2D atlas, float2 uv, float2 key, float3 bend, float3 v, float3 root, float3 tip)
+{
+    int patchID = int(round(key.x*255)) + int(round(key.y*255))*256;
+    int hair = patchID*32 + int(floor(uv.x*0.5));
+    int2 block = int2(hair%1024,32+10*(hair/1024));
+    float4 base = atlas.Load(int3(block,0));
+    float3 endPos = atlas.Load(int3(block+int2(0,8),0)).rgb;
+    float3 n = normalize(atlas.Load(int3(patchID%1024,12+patchID/1024,0)).rgb*2.0-1.0);
+    float t = saturate(uv.y);
+    float variation = frac(hair*0.618034);
+    float3 tangent = normalize((endPos-base.rgb)*16.0 + bend*(2.0*t));
+    float3 l = normalize(float3(0.44,0.68,0.82));
+    float3 h = normalize(v+l);
+    float r = dot(normalize(tangent+0.12*n),h);
+    float trt = dot(normalize(tangent-0.22*n),h);
+    float3 low = base.a > 0.75 ? float3(.59,.055,.205) : (base.a > 0.3 ? float3(.54,.43,.71) : root);
+    float3 high = base.a > 0.75 ? float3(1.0,.405,.632) : (base.a > 0.3 ? float3(1.14,1.08,1.24) : tip);
+    float3 color = lerp(low,high,t*t*(0.52+0.43*variation));
+    float diffuse = saturate(0.56+0.44*dot(n,l));
+    float3 gloss = 0.13*pow(saturate(1-r*r),38.0) + high*0.21*pow(saturate(1-trt*trt),10.0);
+    float rim = pow(1.0-saturate(dot(n,v)),2.4)*t*t;
+    return (color*(0.48+diffuse)+gloss*t*diffuse)*(0.54+0.46*t) + rim*float3(0.31,0.35,0.65);
+}
+
+export void M_FurRibbon(inout material m)
+{
+    float2 uv = UE.TextureCoordinate();
+    float2 key = UE.ParticleColor().rg;
+    float3 bend = float3(UE.DynamicParameter().R, UE.DynamicParameter().G, UE.DynamicParameter().B);
+    float3 center = UE.ParticlePositionWS();
+    float3 view = normalize(UE.Transform(Input = UE.CameraPositionWS()-center, TransformSourceType = World, TransformType = Local));
+    float3 offset = ExpandPatch(FoxCurves, uv, key, bend, view, HalfWidthCm * UE.DynamicParameter().A);
+    m.WorldPositionOffset = center - UE.WorldPosition().XYZ + UE.Transform(Input = offset, TransformSourceType = Local, TransformType = World);
+    m.EmissiveColor = ShadeFur(FoxCurves, uv, key, bend, view, RootTint, TipTint);
+}

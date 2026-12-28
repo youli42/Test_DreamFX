@@ -1,0 +1,52 @@
+"""Keep the head and both eyes in one static mesh with two material slots."""
+from pathlib import Path
+import unreal as ue
+
+raw = Path(__file__).resolve().parents[2] / "RawContent/GPUProceduralFur"
+folder = "/Game/GPUProceduralFur/Mesh"
+tools = ue.AssetToolsHelpers.get_asset_tools()
+
+
+def import_asset(filename, options=None):
+    task = ue.AssetImportTask()
+    task.filename = str(raw / filename)
+    task.destination_path = folder
+    task.automated = True
+    task.replace_existing = True
+    task.replace_existing_settings = True
+    task.save = True
+    if options:
+        task.options = options
+    tools.import_asset_tasks([task])
+    ue.log("FOX_IMPORT " + str(task.imported_object_paths))
+    return task.get_objects()[0]
+
+
+ui = ue.FbxImportUI()
+ui.set_editor_property("automated_import_should_detect_type", False)
+ui.mesh_type_to_import = ue.FBXImportType.FBXIT_STATIC_MESH
+ui.import_mesh = True
+ui.import_materials = False
+ui.import_textures = False
+ui.import_as_skeletal = False
+data = ui.static_mesh_import_data
+data.set_editor_property("combine_meshes", True)
+data.set_editor_property("import_uniform_scale", 0.5)
+data.set_editor_property("auto_generate_collision", False)
+data.set_editor_property("generate_lightmap_u_vs", False)
+data.set_editor_property("vertex_color_import_option", ue.VertexColorImportOption.REPLACE)
+mesh = import_asset("SM_FoxHead.fbx", ui)
+
+slots = [str(s.material_slot_name) for s in mesh.static_materials]
+assert len(slots) == 2 and slots[0].startswith("Eyes") and slots[1].startswith("Fox"), slots
+assert abs(mesh.get_bounds().box_extent.x - 57.53) < 0.1
+mesh.set_editor_property("allow_cpu_access", True)
+ue.EditorAssetLibrary.save_loaded_asset(mesh)
+atlas = import_asset("T_FoxStrands.tga")
+atlas.set_editor_property("compression_settings", ue.TextureCompressionSettings.TC_VECTOR_DISPLACEMENTMAP)
+atlas.set_editor_property("srgb", False)
+atlas.set_editor_property("never_stream", True)
+atlas.set_editor_property("mip_gen_settings", ue.TextureMipGenSettings.TMGS_NO_MIPMAPS)
+atlas.set_editor_property("filter", ue.TextureFilter.TF_NEAREST)
+ue.EditorAssetLibrary.save_loaded_asset(atlas)
+ue.log("FOX_IMPORT_OK")

@@ -1,0 +1,58 @@
+System(Name="GPUProceduralFur/Niagara/NS_GPUProceduralFur", Root="Game")
+{
+    Settings = { FixedBounds = box(-100,-100,-100,100,100,100); }
+    Properties = {
+        DI<Texture> FoxAtlas = "{\"Texture\":\"/Game/GPUProceduralFur/Mesh/T_FoxStrands.T_FoxStrands\"}";
+        int GuideCount = 5469 [ Group="Fur", Desc="1–5469 簇，每簇最多 32 根毛，变更后重置系统" ];
+        Vector Wind = (0.085,0.0,0.0) [ Group="Fur" ];
+        Vector BrushCenter = (0.0,41.0,0.0) [ Group="Brush", Desc="局部坐标，厘米" ];
+        Vector Stroke = (1.0,0.0,0.0) [ Group="Brush" ];
+        float Radius = 22.0 [ Group="Brush" ];
+        float Pressure = 0.0 [ Group="Brush", Desc="0 松开，1 压下" ];
+    }
+    Emitter Undercoat
+    {
+        Settings = { SimTarget = CPU; LocalSpace = true; }
+        EmitterUpdate = {
+            EmitterState(LifeCycleMode = Self, LoopBehavior = Once, LoopDurationMode = Infinite);
+            SpawnBurst_Instantaneous(SpawnCount = 1);
+        }
+        ParticleSpawn = {
+            Position Particles.Position = (0.0,0.0,0.0);
+            Vector Particles.Scale = (1.0,1.0,1.0);
+        }
+        MeshRenderer Core
+        {
+            Meshes = ["/Game/GPUProceduralFur/Mesh/SM_FoxHead"];
+            bOverrideMaterials = true;
+            OverrideMaterials = ["/Game/GPUProceduralFur/Material/M_FoxEyes", "/Game/GPUProceduralFur/Material/M_FurUndercoat"];
+        }
+    }
+    Emitter Guides
+    {
+        Settings = {
+            SimTarget = GPU;
+            LocalSpace = true;
+            CalculateBoundsMode = Fixed;
+            FixedBounds = box(-100,-100,-100,100,100,100);
+        }
+        EmitterUpdate = {
+            EmitterState(LifeCycleMode = Self, LoopBehavior = Once, LoopDurationMode = Infinite);
+            SpawnBurst_Instantaneous(SpawnCount = User.GuideCount);
+        }
+        ParticleSpawn = {
+            /Game/GPUProceduralFur/Niagara/NM/FurSeed(Count = User.GuideCount, Groom = User.FoxAtlas);
+        }
+        ParticleUpdate = {
+            /Game/GPUProceduralFur/Niagara/NM/FurBend(
+                Wind = User.Wind, BrushCenter = User.BrushCenter, Stroke = User.Stroke,
+                Radius = User.Radius, Pressure = User.Pressure);
+        }
+        MeshRenderer Tufts
+        {
+            Meshes = ["/Game/GPUProceduralFur/Mesh/SM_FurPatch"];
+            bOverrideMaterials = true;
+            OverrideMaterials = ["/Game/GPUProceduralFur/Material/M_FurRibbon"];
+        }
+    }
+}

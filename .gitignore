@@ -141,3 +141,6 @@ Session.vim
 !/DreamSource/Shader/Transit/README.md
 /Content/Transit/Material/M_DiveShard.uasset
 /Content/Transit/Niagara/NS_DiveShards.uasset
+
+# GPUProceduralFur 的材质、Niagara 系统和程序化条带网格均可重建
+/Content/GPUProceduralFur/**/*.uasset

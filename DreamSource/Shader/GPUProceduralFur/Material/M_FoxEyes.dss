@@ -1,0 +1,11 @@
+#pragma material(Domain = Surface, ShadingModel = Unlit, BlendMode = Opaque, bUsedWithNiagaraMeshParticles = true)
+
+export void M_FoxEyes(inout material m)
+{
+    float phase = abs(frac(UE.Time()*0.239)-0.79);
+    float blink = 0.89 * (1.0-smoothstep(0.004,0.032,phase));
+    float3 local = UE.Transform(Input = UE.WorldPosition().XYZ - UE.ParticlePositionWS(), TransformSourceType = World, TransformType = Local);
+    float3 close = float3(0.0,0.0,-(local.z+3.0)*blink);
+    m.WorldPositionOffset = UE.Transform(Input = close, TransformSourceType = Local, TransformType = World);
+    m.EmissiveColor = float3(4.5,4.9,6.0);
+}
