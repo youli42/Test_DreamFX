@@ -4,17 +4,38 @@
 
 ## 重建和预览
 
-全新克隆先关闭本工程的编辑器并编译 Test_DreamFXEditor（Development Editor / Win64），再执行第一条命令重建模型、材质和特效。地图本身随仓库保存，build.ps1 不覆盖关卡。在项目根目录使用 PowerShell 7。已构建的工作区可直接运行第二条命令。非默认安装路径使用 `-Engine` 指定包含 Engine 子目录的 UE 安装根目录。
+全新克隆先在仓库根目录执行 `git submodule update --init --recursive`，包括 DreamGUI 的 msdfgen 依赖。关闭本工程的编辑器并编译 Test_DreamFXEditor（Development Editor / Win64），再执行第一条命令重建模型、材质和特效。地图本身随仓库保存，build.ps1 不覆盖关卡。在项目根目录使用 PowerShell 7。已构建的工作区可直接运行第二条命令。非默认安装路径使用 `-Engine` 指定包含 Engine 子目录的 UE 安装根目录。
 
 ```powershell
 pwsh -NoProfile -File DFX/GPUProceduralFur/build.ps1
 pwsh -NoProfile -File DFX/GPUProceduralFur/preview.ps1
 ```
 
-第二条命令是可选的快捷入口，启动独立编辑器并进入已保存演示关卡的 PIE。鼠标移到绒狐上压毛，移动梳理，移开回弹。右键拖动环绕，滚轮拉近或拉远，按住 W 吹风，Home 恢复正面镜头。通过脚本启动时，结束 PIE 后预览退出。
-`preview.ps1 -Capture` 通过后台 PIE 测试正面、网格射线按压加侧风、斜侧面三个状态，截图在 Saved 目录下的 FoxIdle、FoxBrush 和 FoxSide 系列文件中。
+新克隆需要运行本目录 build.ps1。脚本生成 32 根条带的共享网格、导入 FBX 和数据纹理，用 DreamShader 检查并编译材质、验证 SM6，再用 DreamFX 构建模块与系统并运行漂移验证。最后通过 DreamUICompileWidgets 按清单生成 `/Game/GPUProceduralFur/UI/WBP_FoxPanel`。生成的资产均位于 `Content/GPUProceduralFur` 并由 Git 忽略。
 
-新克隆需要运行本目录 build.ps1。脚本生成 32 根条带的共享网格、导入 FBX 和数据纹理，用 DreamShader 检查并编译材质、验证 SM6，再用 DreamFX 构建模块与系统并运行漂移验证。生成的资产均位于 `Content/GPUProceduralFur` 并由 Git 忽略。
+第二条命令是可选的快捷入口，启动独立编辑器并进入已保存演示关卡的 PIE。通过脚本启动时，结束 PIE 后预览退出。
+
+## DreamGUI 面板
+
+界面源文件位于 `DreamSource/UI/GPUProceduralFur/FoxPanel.dui`。左上提示随模式更新，右上切换镜头与重置，底部切换工具或触发阵风。面板由演示关卡的控制器加载，其他关卡单独放置 Niagara 系统不会显示面板。只修改界面时，可在关闭编辑器后单独编译。
+
+```powershell
+pwsh -NoProfile -File Plugins/DreamGUI/.skill/dui.ps1 compile DreamSource/UI/GPUProceduralFur/FoxPanel.dui
+```
+
+## 交互
+
+| 操作 | 反馈 |
+|---|---|
+| 默认触摸模式 | 在绒狐上按住左键压毛，慢拖梳理并微笑，快拖眯眼。离开轮廓后松毛，划回继续梳理。空白处起拖则环绕 |
+| T / W | 分别切换触摸和划风模式，再按同一键回到环绕。Shift + 左键可临时抚摸 |
+| 划风模式左拖 / B | 沿屏幕拖动方向吹风，或随机从左、右吹一次。毛尖和身体随风摆动，松开后衰减 |
+| 右键拖动 / 滚轮 | 平移 / 缩放 |
+| 1 / 2 / 3 | 正面 / 耳朵 / 脸部，拖动或滚轮可中断过渡 |
+| H | 显示或隐藏界面 |
+| R / Home | 恢复正面、触摸模式并重置动态效果 |
+
+运行 `preview.ps1 -Capture` 可在后台 PIE 按按钮中心坐标回放 DreamGUI 点击和场景拖动，检查按压、表情和风强，在 Saved 下生成 FoxIdle、FoxBrush、FoxWind、FoxSide、FoxEar、FoxFace 截图。回放绕过物理键鼠，使用与手动操作相同的拾取和响应逻辑。
 
 ## 运行时接口
 
@@ -23,7 +44,11 @@ pwsh -NoProfile -File DFX/GPUProceduralFur/preview.ps1
 | GuideCount | 5469 | 1 至 5469，修改后重置系统。2048 和 4096 可作低密度档 |
 | Wind | (0.085,0,0) | 局部风向及强度，零向量关风 |
 | BrushCenter | (0,41,0) | 局部触点，单位 cm |
-| Radius | 22 | 触摸半径，单位 cm |
+| BrushNormal | (0,1,0) | 局部接触法线 |
+| Inertia | (0,0,0) | 身体移动带来的局部毛发滞后 |
+| Gust | 0 | 阵风扰动强度，与 Wind 方向配合 |
+| Expression | (0,0,0) | 微笑、眯眼、惊喜权重，合计不超过 1 |
+| Radius | 28 | 触摸半径，单位 cm |
 | Pressure | 0 | 0 松开，1 按压 |
 | Stroke | (1,0,0) | 局部梳理方向和强度 |
 | FoxAtlas | T_FoxStrands | 与材质共享的曲线数据，必须匹配相同的 FBX |

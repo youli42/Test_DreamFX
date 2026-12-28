@@ -33,11 +33,39 @@ private:
     UPROPERTY(Transient)
     TObjectPtr<UNiagaraComponent> Fox;
 
-    FVector Origin = FVector::ZeroVector;
-    FVector PreviousTouch = FVector::ZeroVector;
-    float Elapsed = 0.f;
-    float Orbit = 0.f;
-    float Distance = 243.f;
-    bool bTouching = false;
-    bool bCapture = false;
+    UPROPERTY(Transient)
+    TObjectPtr<class UDreamUserWidget> Panel;
+    enum class EAction { Front, Ear, Face, Reset, Touch, Orbit, Wind, Blow, None };
+    EAction ActiveView = EAction::Front, Hovered = EAction::None;
+    void CreatePanel();
+    void RefreshPanel();
+    void RunAction(EAction Action);
+    void ReplayClick(EAction Action);
+
+    enum class ETool { Touch, Orbit, Wind };
+    enum class EDrag { None, Pet, Rotate, Pan, Swipe };
+    struct FView
+    {
+        FVector Focus = FVector(0, 0, -3);
+        float Yaw = 0, Pitch = 0, Radius = 243;
+    };
+    FView View, FromView, ToView;
+    float BlendTime = 1, Zoom = 243;
+    ETool Tool = ETool::Touch;
+    EDrag Drag = EDrag::None;
+    FVector2D LastCursor = FVector2D::ZeroVector;
+    FVector Origin = FVector::ZeroVector, PreviousTouch = FVector::ZeroVector;
+    FVector Offset = FVector::ZeroVector, Speed = FVector::ZeroVector;
+    FVector Tilt = FVector::ZeroVector, TiltRate = FVector::ZeroVector;
+    FVector WindDir = FVector::ForwardVector, Expression = FVector::ZeroVector;
+    FVector EyeTarget = FVector::ZeroVector;
+    float EyeTime = 0, Gust = 0, Elapsed = 0;
+    bool bTouching = false, bCapture = false;
+
+    void SetTool(ETool Next);
+    void SetShot(int32 Shot);
+    void UpdateView(float Dt, float Aspect);
+    void Blow(const FVector& Direction, float Strength);
+    void HandleDrag(FVector2D Cursor, bool Left, bool Right, bool Pressed, bool Shift, float Dt, float Height);
+    void Animate(float Dt, FVector Push);
 };

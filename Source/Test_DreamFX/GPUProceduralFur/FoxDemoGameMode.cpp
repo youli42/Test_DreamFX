@@ -1,6 +1,15 @@
 #include "FoxDemoGameMode.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
+#include "DreamUIBPLibrary.h"
+#include "DreamUIWidgetGeometryLibrary.h"
+#include "Event/DreamUIInputUser.h"
+#include "Event/DreamBaseEventData.h"
+#include "Core/DreamUserWidget.h"
+#include "Core/Components/DreamRectBlock.h"
+#include "Core/Components/DreamText.h"
+#include "Event/DreamEventSystem.h"
+#include "Interaction/UIButton.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "InputCoreTypes.h"
@@ -39,62 +48,328 @@ void AFoxDemoController::BeginPlay()
     bShowMouseCursor = !bCapture;
     SetInputMode(FInputModeGameAndUI().SetHideCursorDuringCapture(false)
         .SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock));
+    CreatePanel();
     UE_LOG(LogTemp, Display, TEXT("FoxDemo ready: %s"), *GetWorld()->GetMapName());
+}
+
+void AFoxDemoController::SetTool(ETool Next)
+{
+    Tool = Next;
+    Drag = EDrag::None;
+    bTouching = false;
+    RefreshPanel();
+}
+
+namespace
+{
+    // IDs from FoxPanel.dui in EAction order.
+    const FName FoxKeys[] = { TEXT("Front"), TEXT("Ear"), TEXT("Face"), TEXT("Reset"),
+        TEXT("Touch"), TEXT("Orbit"), TEXT("Wind"), TEXT("Blow") };
+}
+
+void AFoxDemoController::CreatePanel()
+{
+    static_assert(UE_ARRAY_COUNT(FoxKeys) == int32(EAction::None));
+    UClass* Screen = LoadClass<UDreamUserWidget>(nullptr,
+        TEXT("/Game/GPUProceduralFur/UI/WBP_FoxPanel.WBP_FoxPanel_C"));
+    if (Screen) Panel = Cast<UDreamUserWidget>(UDreamUIBPLibrary::AddWidgetOfClassToViewport(this, Screen));
+    if (!Panel)
+    {
+        UE_LOG(LogTemp, Error, TEXT("FoxDemo: build WBP_FoxPanel using GPUProceduralFur/build.ps1"));
+        return;
+    }
+    for (int32 Index = 0; Index < UE_ARRAY_COUNT(FoxKeys); ++Index)
+    {
+        UDreamWidget* Key = Panel->GetWidgetFromName(FoxKeys[Index]);
+        UUIButton* Button = Key ? Key->GetComponent<UUIButton>() : nullptr;
+        if (!Button)
+        {
+            UE_LOG(LogTemp, Error, TEXT("FoxDemo missing button %s"), *FoxKeys[Index].ToString());
+            continue;
+        }
+        const EAction Action = EAction(Index);
+        Button->GetOnClickEvent().AddWeakLambda(this, [this, Action]{ RunAction(Action); });
+        Button->GetOnHoveredEvent().AddWeakLambda(this, [this, Action]{ Hovered = Action; RefreshPanel(); });
+        Button->GetOnUnhoveredEvent().AddWeakLambda(this, [this, Action]{
+            if (Hovered == Action) { Hovered = EAction::None; RefreshPanel(); }
+        });
+    }
+    RefreshPanel();
+}
+
+void AFoxDemoController::RefreshPanel()
+{
+    if (!Panel) return;
+    const EAction Mode = Tool == ETool::Touch ? EAction::Touch :
+        Tool == ETool::Wind ? EAction::Wind : EAction::Orbit;
+    for (int32 Index = 0; Index < UE_ARRAY_COUNT(FoxKeys); ++Index)
+    {
+        UDreamWidget* Node = Panel->GetWidgetFromName(FoxKeys[Index]);
+        if (auto* Key = Node ? Node->GetVisual<UDreamRectBlock>() : nullptr)
+        {
+            const EAction Action = EAction(Index);
+            const bool Selected = Action == Mode || Action == ActiveView;
+            Key->SetBodyColor(Selected ? FColor(115,78,184) : Action == Hovered ?
+                FColor(90,72,136) : Action == EAction::Blow ? FColor(124,65,107) : FColor(48,39,84));
+        }
+    }
+    UDreamWidget* Label = Panel->GetWidgetFromName(TEXT("Hint"));
+    if (auto* Hint = Label ? Label->GetVisual<UDreamText>() : nullptr)
+    {
+        Hint->SetText(FText::FromString(Tool == ETool::Touch ? TEXT("按住绒毛轻抚，拖动空白处环绕") :
+            Tool == ETool::Wind ? TEXT("在画面上划动，划得越快风越强") : TEXT("左键环绕，右键平移，滚轮缩放")));
+    }
+}
+
+void AFoxDemoController::RunAction(EAction Action)
+{
+    if (bCapture) UE_LOG(LogTemp, Display, TEXT("FoxDemo UI %s"), *FoxKeys[int32(Action)].ToString());
+    switch (Action)
+    {
+    case EAction::Touch: SetTool(ETool::Touch); break;
+    case EAction::Orbit: SetTool(ETool::Orbit); break;
+    case EAction::Wind: SetTool(ETool::Wind); break;
+    case EAction::Blow:
+        Blow(DemoCamera->GetActorRightVector()*(FMath::RandBool()?1.:-1.) + DemoCamera->GetActorUpVector()*.22, 1.6f);
+        break;
+    case EAction::Reset:
+        Gust = EyeTime = 0;
+        Offset = Speed = Tilt = TiltRate = Expression = FVector::ZeroVector;
+        Fox->ReinitializeSystem();
+        SetTool(ETool::Touch);
+        SetShot(1);
+        break;
+    case EAction::Front: SetShot(1); break;
+    case EAction::Ear: SetShot(2); break;
+    case EAction::Face: SetShot(3); break;
+    default: break;
+    }
+}
+
+void AFoxDemoController::ReplayClick(EAction Action)
+{
+    UDreamWidget* Key = Panel ? Panel->GetWidgetFromName(FoxKeys[int32(Action)]) : nullptr;
+    UDreamEventSystem* Events = UDreamEventSystem::GetDreamEventSystemInstance(this, 0);
+    UDreamUIInputUser* User = Events ? Events->GetInputUser() : nullptr;
+    if (!Key || !User)
+    {
+        UE_LOG(LogTemp, Error, TEXT("FoxDemo UI input unavailable"));
+        return;
+    }
+    using GeometryLib = UDreamUIWidgetGeometryLibrary;
+    const auto Geometry = GeometryLib::GetWidgetGeometry(Key);
+    FVector2D Pixel;
+    if (!GeometryLib::LocalToAbsolute(Geometry, GeometryLib::GetLocalSize(Geometry)*.5, Pixel))
+    {
+        UE_LOG(LogTemp, Error, TEXT("FoxDemo UI geometry unavailable"));
+        return;
+    }
+    for (bool Down : {true,false})
+        User->QueuePointerButton(0, FVector(Pixel,0), Down, EDreamUIMouseButtonType::Left, false);
+}
+
+void AFoxDemoController::SetShot(int32 Shot)
+{
+    Drag = EDrag::None;
+    ActiveView = EAction(Shot-1);
+    RefreshPanel();
+    FromView = View;
+    ToView = FView{};
+    if (Shot == 2) ToView = {FVector(36,1,36), .19f, .17f, 96.f};
+    if (Shot == 3) ToView = {FVector(-2,21,-3), .085f, .01f, 94.f};
+
+    ToView.Yaw = View.Yaw + FMath::FindDeltaAngleRadians(View.Yaw, ToView.Yaw);
+    Zoom = ToView.Radius;
+    BlendTime = 0;
+}
+
+void AFoxDemoController::UpdateView(float Dt, float Aspect)
+{
+    if (BlendTime < 1)
+    {
+        BlendTime = FMath::Min(1.f, BlendTime + Dt / .48f);
+        const float Alpha = FMath::SmoothStep(0.f, 1.f, BlendTime);
+        View.Focus = FMath::Lerp(FromView.Focus, ToView.Focus, Alpha);
+        View.Yaw = FMath::Lerp(FromView.Yaw, ToView.Yaw, Alpha);
+        View.Pitch = FMath::Lerp(FromView.Pitch, ToView.Pitch, Alpha);
+        View.Radius = FMath::Lerp(FromView.Radius, Zoom, Alpha);
+    }
+    else View.Radius = FMath::Lerp(View.Radius, Zoom, 1.f-FMath::Exp(-14.f*Dt));
+
+    DemoCamera->GetCameraComponent()->SetAspectRatio(Aspect);
+    DemoCamera->GetCameraComponent()->SetFieldOfView(FMath::RadiansToDegrees(
+        2.f * FMath::Atan(.38f * FMath::Max(1.25f, Aspect))));
+    const FVector Arm = FVector(FMath::Sin(View.Yaw)*FMath::Cos(View.Pitch),
+        FMath::Cos(View.Yaw)*FMath::Cos(View.Pitch), FMath::Sin(View.Pitch))*View.Radius;
+    // Keep the camera outside the coat even when orbiting a panned close-up.
+    const FVector Relative = View.Focus + Arm - Offset;
+    const FVector SafeEye = Offset + Relative.GetClampedToSize(78., 500.);
+    DemoCamera->SetActorLocationAndRotation(Origin + SafeEye, (View.Focus - SafeEye).Rotation());
+}
+
+void AFoxDemoController::Blow(const FVector& Direction, float Strength)
+{
+    WindDir = Direction.GetSafeNormal();
+    Gust = FMath::Min(2.6f, FMath::Max(Gust, .85f) + Strength);
+    EyeTarget = Gust > 1.65f ? FVector(0,0,1) : FVector(0,1,0);
+    EyeTime = .85f;
+}
+
+void AFoxDemoController::HandleDrag(FVector2D Cursor, bool Left, bool Right, bool Pressed,
+    bool Shift, float Dt, float Height)
+{
+    if (Drag == EDrag::Pan ? !Right : !Left) Drag = EDrag::None;
+    const bool Start = Pressed && Drag == EDrag::None;
+    const FVector2D Delta = Start ? FVector2D::ZeroVector : (Cursor-LastCursor)*(900.f/Height);
+    LastCursor = Cursor;
+    const FVector Across = DemoCamera->GetActorRightVector();
+    const FVector Motion = Across*Delta.X - DemoCamera->GetActorUpVector()*Delta.Y;
+
+    FHitResult Hit;
+    FVector Ray, Dir;
+    const bool Pick = Drag == EDrag::Pet || (Start && Left && (Shift || Tool == ETool::Touch));
+    const bool Contact = Pick && DeprojectScreenPositionToWorld(Cursor.X, Cursor.Y, Ray, Dir)
+        && GetWorld()->LineTraceSingleByChannel(Hit, Ray, Ray+Dir*700, ECC_Visibility,
+            FCollisionQueryParams(SCENE_QUERY_STAT(FoxBrush), true)) && Hit.GetActor() == TraceMesh;
+    // A stroke can lose contact and reconnect, but cannot turn into an orbit mid-drag.
+    if (Start)
+    {
+        if (Right) Drag = EDrag::Pan;
+        else if (Left) Drag = Contact ? EDrag::Pet :
+            (Tool == ETool::Wind && !Shift ? EDrag::Swipe : EDrag::Rotate);
+        if (Drag != EDrag::None && BlendTime < 1) { BlendTime = 1; Zoom = View.Radius; }
+    }
+    if ((Drag == EDrag::Rotate || Drag == EDrag::Pan) && !Delta.IsNearlyZero() && ActiveView != EAction::None)
+    {
+        ActiveView = EAction::None;
+        RefreshPanel();
+    }
+    FVector Push = FVector::ZeroVector;
+    const float Pixels = Delta.Size() / (60.f*Dt);
+    if (Drag == EDrag::Rotate)
+    {
+        View.Yaw -= Delta.X*.005;
+        View.Pitch = FMath::Clamp(View.Pitch + float(Delta.Y)*.005f, -.48f, 1.25f);
+    }
+    else if (Drag == EDrag::Pan)
+        View.Focus = (View.Focus - Motion*(View.Radius*.00085)).GetClampedToMaxSize(70.);
+    else if (Drag == EDrag::Swipe && Pixels > 1.5f)
+    {
+        // A slow, long stroke stays gentle. Fast flicks can reach the gust limit.
+        const float Limit = FMath::Clamp(.75f + .115f*Pixels, .85f, 2.6f);
+        const float Boost = FMath::Max(0.f, Limit-FMath::Max(.85f,Gust))*(1.f-FMath::Exp(-19.f*Dt));
+        Blow(Motion, Boost);
+    }
+    else if (Drag == EDrag::Pet && Contact)
+    {
+        const FTransform& Local = Fox->GetComponentTransform();
+        const FVector Touch = Local.InverseTransformPosition(Hit.ImpactPoint);
+        const FVector Stroke = bTouching ? ((Touch-PreviousTouch)*(.006/Dt)).GetClampedToMaxSize(1.) : FVector::ZeroVector;
+        Fox->SetVariableVec3(TEXT("User.BrushCenter"), Touch);
+        Fox->SetVariableVec3(TEXT("User.BrushNormal"), Local.InverseTransformVectorNoScale(Hit.ImpactNormal));
+        Fox->SetVariableVec3(TEXT("User.Stroke"), Stroke);
+        Push = -Hit.ImpactNormal*2.5 + Local.TransformVectorNoScale(Stroke)*4.;
+        if (!bTouching || Pixels > .35f)
+        {
+            EyeTarget = Pixels > 8.f ? FVector(0,1,0) : FVector(1,0,0);
+            EyeTime = .85f;
+        }
+        PreviousTouch = Touch;
+    }
+    bTouching = Drag == EDrag::Pet && Contact;
+    Fox->SetVariableFloat(TEXT("User.Pressure"), bTouching ? 1.f : 0.f);
+    Animate(Dt, Push);
+}
+
+void AFoxDemoController::Animate(float Dt, FVector Push)
+{
+    Gust *= FMath::Exp(-1.55f*Dt);
+    Push += WindDir*(4.5f*Gust);
+    // Integrate the spring in small steps, including during low frame rates.
+    const float Duration = FMath::Min(.1f, Dt);
+    const int32 Steps = FMath::Max(1, FMath::CeilToInt(Duration*120.f));
+    const float Step = Duration/Steps;
+    const FVector Lean(Push.Y,-Push.X,Push.X*.3);
+    for (int32 I = 0; I < Steps; ++I)
+    {
+        Speed += ((Push-Offset)*28. - Speed*6.2)*Step;
+        Offset += Speed*Step;
+        TiltRate += ((Lean-Tilt)*24. - TiltRate*5.8)*Step;
+        Tilt += TiltRate*Step;
+    }
+    const FVector Center = Origin + Offset + FVector(0,0,1.6*FMath::Sin(Elapsed*1.85f));
+    Fox->GetOwner()->SetActorLocationAndRotation(Center, FRotator(Tilt.Y,Tilt.Z,Tilt.X));
+    const FTransform& Local = Fox->GetComponentTransform();
+    TraceMesh->SetActorTransform(Local);
+    EyeTime -= Dt;
+    Expression = FMath::Lerp(Expression, EyeTime > 0 ? EyeTarget : FVector::ZeroVector, 1.f-FMath::Exp(-14.f*Dt));
+    Fox->SetVariableVec3(TEXT("User.Expression"), Expression);
+    Fox->SetVariableVec3(TEXT("User.Inertia"), Local.InverseTransformVectorNoScale(Speed)*-.008);
+    Fox->SetVariableVec3(TEXT("User.Wind"), FVector(.085,0,0) + Local.InverseTransformVectorNoScale(WindDir)*(.6*Gust));
+    Fox->SetVariableFloat(TEXT("User.Gust"), Gust);
 }
 
 void AFoxDemoController::PlayerTick(float DeltaSeconds)
 {
     Super::PlayerTick(DeltaSeconds);
-    if (!IsValid(DemoCamera) || !IsValid(Fox) || !IsValid(TraceMesh)) return;
+    if (!IsValid(DemoCamera) || !IsValid(Fox) || !IsValid(TraceMesh) || DeltaSeconds <= 0) return;
+    int32 W, H;
+    GetViewportSize(W,H);
+    if (W <= 0 || H <= 0) return;
+    const float Before = Elapsed;
     Elapsed += DeltaSeconds;
-    const FVector Center = Origin + FVector(0, 0, 1.6 * FMath::Sin(1.85f * Elapsed));
-    Fox->GetOwner()->SetActorLocation(Center);
-    TraceMesh->SetActorTransform(Fox->GetComponentTransform());
-
-    const bool bOrbiting = IsInputKeyDown(EKeys::RightMouseButton);
-    if (bOrbiting)
+    bool Left = false, Right = false, Pressed = false, Shift = false;
+    FVector2D Cursor = LastCursor;
+    if (bCapture)
     {
-        float DX, DY;
-        GetInputMouseDelta(DX, DY);
-        Orbit += DX * .009f;
+        auto Crossed = [&](float T){ return Before < T && Elapsed >= T; };
+        if (Crossed(1)) ReplayClick(EAction::Orbit);
+        if (Crossed(1.5f)) ReplayClick(EAction::Blow);
+        if (Crossed(2.5f)) ReplayClick(EAction::Reset);
+        if (Crossed(10)) ReplayClick(EAction::Wind);
+        if (Crossed(12)) ReplayClick(EAction::Touch);
+        if (Crossed(15)) ReplayClick(EAction::Ear);
+        if (Crossed(17)) ReplayClick(EAction::Face);
+        if (Crossed(19)) ReplayClick(EAction::Front);
+        // DreamGUI dispatches queued clicks after the controller tick.
+        const bool Swipe = Elapsed >= 10.15f && Elapsed < 10.75f;
+        const bool Orbiting = Elapsed >= 12.15f && Elapsed < 14.3f;
+        Left = (Elapsed >= 7 && Elapsed < 9.6f) || Swipe || Orbiting;
+        Pressed = Crossed(7) || Crossed(10.15f) || Crossed(12.15f);
+        Cursor = Orbiting ? FVector2D(W*.13 + H*.14*FMath::Min(1.f, Elapsed-12.15f), H*.5) :
+            Swipe ? FVector2D(W*(.2+.86*(Elapsed-10.15f)), H*.5) :
+            FVector2D(W*(.54+.043*FMath::Sin((Elapsed-9)*2)), H*.46);
     }
-    if (WasInputKeyJustPressed(EKeys::MouseScrollUp)) Distance = FMath::Max(125.f, Distance - 14.f);
-    if (WasInputKeyJustPressed(EKeys::MouseScrollDown)) Distance = FMath::Min(380.f, Distance + 14.f);
-    if (WasInputKeyJustPressed(EKeys::Home)) { Orbit = 0.f; Distance = 243.f; }
-
-    // The optional unattended screenshot pass uses the same trace and bend path.
-    const bool bWind = bCapture ? (Elapsed > 7.f && Elapsed < 11.f) : IsInputKeyDown(EKeys::W);
-    if (bCapture) Orbit = Elapsed >= 11.f ? -.62f : 0.f;
-    int32 W = 0, H = 0;
-    GetViewportSize(W, H);
-    if (W && H)
+    else
     {
-        const float Aspect = float(W) / H;
-        DemoCamera->GetCameraComponent()->SetAspectRatio(Aspect);
-        DemoCamera->GetCameraComponent()->SetFieldOfView(FMath::RadiansToDegrees(
-            2.f * FMath::Atan(.38f * FMath::Max(1.25f, Aspect))));
+        if (Panel && WasInputKeyJustPressed(EKeys::H))
+            Panel->SetVisibility(Panel->GetShown() ? EDreamWidgetVisibility::Collapsed : EDreamWidgetVisibility::Visible);
+        if (WasInputKeyJustPressed(EKeys::T)) SetTool(Tool == ETool::Touch ? ETool::Orbit : ETool::Touch);
+        if (WasInputKeyJustPressed(EKeys::W)) SetTool(Tool == ETool::Wind ? ETool::Orbit : ETool::Wind);
+        if (WasInputKeyJustPressed(EKeys::B)) RunAction(EAction::Blow);
+        if (WasInputKeyJustPressed(EKeys::One)) RunAction(EAction::Front);
+        if (WasInputKeyJustPressed(EKeys::Two)) RunAction(EAction::Ear);
+        if (WasInputKeyJustPressed(EKeys::Three)) RunAction(EAction::Face);
+        if (WasInputKeyJustPressed(EKeys::Home) || WasInputKeyJustPressed(EKeys::R)) RunAction(EAction::Reset);
+        UDreamEventSystem* Events = UDreamEventSystem::GetDreamEventSystemInstance(this, 0);
+        const bool OverUI = Events && Events->IsPointerOverUIByPointerID();
+        const int32 Wheel = int32(WasInputKeyJustPressed(EKeys::MouseScrollDown)) -
+            int32(WasInputKeyJustPressed(EKeys::MouseScrollUp));
+        if (Wheel && !OverUI)
+        {
+            if (BlendTime < 1) { BlendTime = 1; Zoom = View.Radius; }
+            Zoom = FMath::Clamp(Zoom*(1.f+.1f*Wheel), 80.f, 380.f);
+        }
+        float X, Y;
+        if ((!OverUI || Drag != EDrag::None) && GetMousePosition(X,Y))
+        {
+            Cursor = FVector2D(X,Y);
+            Left = IsInputKeyDown(EKeys::LeftMouseButton);
+            Right = IsInputKeyDown(EKeys::RightMouseButton);
+            Pressed = WasInputKeyJustPressed(EKeys::LeftMouseButton) || WasInputKeyJustPressed(EKeys::RightMouseButton);
+            Shift = IsInputKeyDown(EKeys::LeftShift) || IsInputKeyDown(EKeys::RightShift);
+        }
     }
-    // Frame both ear tips and the near edge of the moon pool at the home distance.
-    const FVector Focus = Origin + FVector(0, 0, -3);
-    const FVector Offset(Distance*FMath::Sin(Orbit), Distance*FMath::Cos(Orbit), 26.f*FMath::Abs(FMath::Sin(Orbit)));
-    DemoCamera->SetActorLocationAndRotation(Focus + Offset, (-Offset).Rotation());
-    Fox->SetVariableVec3(TEXT("User.Wind"), FVector(bWind ? .88 : .085, 0, 0));
-
-    FVector RayStart = Center + FVector(14,234,10);
-    FVector RayDir(0,-1,0);
-    const bool bPick = bCapture ? bWind : (!bOrbiting && DeprojectMousePositionToWorld(RayStart, RayDir));
-    FHitResult Hit;
-    const bool bHit = bPick && GetWorld()->LineTraceSingleByChannel(Hit, RayStart, RayStart+RayDir*600,
-        ECC_Visibility, FCollisionQueryParams(SCENE_QUERY_STAT(FoxBrush), true)) && Hit.GetActor() == TraceMesh;
-    if (bHit)
-    {
-        const FVector Touch = Fox->GetComponentTransform().InverseTransformPosition(Hit.ImpactPoint);
-        const FVector Stroke = bTouching ? ((Touch-PreviousTouch)*(.006/FMath::Max(.001f,DeltaSeconds))).GetClampedToMaxSize(1.) : FVector::ZeroVector;
-        Fox->SetVariableVec3(TEXT("User.BrushCenter"), Touch);
-        Fox->SetVariableVec3(TEXT("User.Stroke"), Stroke);
-        if (bCapture && !bTouching) UE_LOG(LogTemp, Display, TEXT("FoxDemo brush hit: %s"), *Touch.ToString());
-        PreviousTouch = Touch;
-    }
-    bTouching = bHit;
-    Fox->SetVariableFloat(TEXT("User.Pressure"), bHit ? 1.f : 0.f);
+    HandleDrag(Cursor, Left, Right, Pressed, Shift, DeltaSeconds, H);
+    UpdateView(DeltaSeconds, float(W)/H);
 }
