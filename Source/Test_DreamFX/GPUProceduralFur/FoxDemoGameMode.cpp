@@ -95,7 +95,50 @@ void AFoxDemoController::CreatePanel()
             if (Hovered == Action) { Hovered = EAction::None; RefreshPanel(); }
         });
     }
+    Ring = Panel->GetWidgetFromName(TEXT("ContactRing"));
+    Dot = Panel->GetWidgetFromName(TEXT("ContactPoint"));
+    for (int32 I = 0; I < 8; ++I)
+    {
+        const FName Id(*FString::Printf(TEXT("Breeze%d"), I));
+        if (UDreamWidget* Node = Panel->GetWidgetFromName(Id)) Trail.Add(Node);
+    }
     RefreshPanel();
+}
+
+void AFoxDemoController::UpdatePointer(float Dt, bool Swiping)
+{
+    if (!Ring || !Dot || !Panel) return;
+    if (!bTouching && !Swiping && TrailLife == 0 && !Ring->GetShown()) return;
+
+    FVector2D Point = FVector2D::ZeroVector;
+    using GeometryLib = UDreamUIWidgetGeometryLibrary;
+    const bool Visible = Panel->GetShown() && (bTouching || Swiping) &&
+        GeometryLib::AbsoluteToLocal(GeometryLib::GetWidgetGeometry(Panel), LastCursor, Point);
+    Ring->SetShown(Visible && bTouching);
+    Dot->SetShown(Visible && bTouching);
+    if (Visible && bTouching)
+    {
+        Ring->SetAnchoredPosition(Point);
+        Dot->SetAnchoredPosition(Point);
+    }
+
+    // Fade the wake where the swipe ended, even if the mouse has moved on.
+    const bool Drawing = Visible && Swiping;
+    const bool Fresh = TrailLife == 0;
+    if (!Drawing && Fresh) return;
+    TrailLife = Drawing ? 1.f : FMath::Max(0.f, TrailLife - Dt*6.f);
+    if (Drawing) TrailHead = Point;
+    FVector2D Target = TrailHead;
+    const float Follow = 1.f - FMath::Exp(-52.f*Dt);
+    for (int32 I = 0; I < Trail.Num(); ++I)
+    {
+        UDreamWidget* Mark = Trail[I];
+        Mark->SetShown(TrailLife > 0);
+        if (TrailLife == 0) continue;
+        if (!Fresh && I > 0) Target = FMath::Lerp(Mark->GetAnchoredPosition(), Target, Follow);
+        Mark->SetAnchoredPosition(Target);
+        if (UDreamVisual* Visual = Mark->GetVisual()) Visual->SetAlpha(TrailLife*(1.f-.095f*I));
+    }
 }
 
 void AFoxDemoController::RefreshPanel()
@@ -282,6 +325,7 @@ void AFoxDemoController::HandleDrag(FVector2D Cursor, bool Left, bool Right, boo
     if (bSyncParameters || Touching != bTouching)
         Fox->SetVariableFloat(TEXT("User.Pressure"), Touching ? 1.f : 0.f);
     bTouching = Touching;
+    UpdatePointer(Dt, Drag == EDrag::Swipe && Pixels > 1.5f);
     Animate(Dt, Push);
 }
 

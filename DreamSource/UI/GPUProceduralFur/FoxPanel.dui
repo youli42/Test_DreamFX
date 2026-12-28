@@ -36,7 +36,36 @@ style Key {
     bRaycastTarget = true
 }
 
+style Mark {
+    AnchorData.AnchorMin = (0, 0)
+    AnchorData.AnchorMax = (0, 0)
+    AnchorData.Pivot = (0.5, 0.5)
+    CornerRadiusUnitMode = Value
+    CornerRadius = (24, 24, 24, 24)
+    BodyColor = #FFF3D9
+    bRaycastTarget = false
+    Visibility = Collapsed
+}
+
 Widget Root : FillRect {
+    RectBlock ContactRing : Mark {
+        AnchorData.SizeDelta = (46, 46)
+        BodyColor = #FFE8CA18
+        bEnableBorder = true
+        BorderWidthUnitMode = Value
+        BorderWidth = 2
+        BorderColor = #FFF2D6E6
+    }
+    RectBlock ContactPoint : Mark { AnchorData.SizeDelta = (5, 5) }
+    RectBlock Breeze0 : Mark { AnchorData.SizeDelta = (11, 11) }
+    RectBlock Breeze1 : Mark { AnchorData.SizeDelta = (10, 10) }
+    RectBlock Breeze2 : Mark { AnchorData.SizeDelta = (9, 9) }
+    RectBlock Breeze3 : Mark { AnchorData.SizeDelta = (8, 8) }
+    RectBlock Breeze4 : Mark { AnchorData.SizeDelta = (7, 7) }
+    RectBlock Breeze5 : Mark { AnchorData.SizeDelta = (6, 6) }
+    RectBlock Breeze6 : Mark { AnchorData.SizeDelta = (5, 5) }
+    RectBlock Breeze7 : Mark { AnchorData.SizeDelta = (4, 4) }
+
     RectBlock Legend {
         AnchorData.AnchorMin = (0, 1)
         AnchorData.AnchorMax = (0, 1)

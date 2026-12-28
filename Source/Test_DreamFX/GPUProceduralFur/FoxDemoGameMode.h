@@ -39,6 +39,15 @@ private:
     EAction ActiveView = EAction::Front, Hovered = EAction::None;
     void CreatePanel();
     void RefreshPanel();
+    void UpdatePointer(float Dt, bool Swiping);
+    UPROPERTY(Transient)
+    TObjectPtr<class UDreamWidget> Ring;
+    UPROPERTY(Transient)
+    TObjectPtr<class UDreamWidget> Dot;
+    UPROPERTY(Transient)
+    TArray<TObjectPtr<class UDreamWidget>> Trail;
+    float TrailLife = 0.f;
+    FVector2D TrailHead = FVector2D::ZeroVector;
     void RunAction(EAction Action);
     void ReplayClick(EAction Action);
 

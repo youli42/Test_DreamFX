@@ -17,7 +17,7 @@ pwsh -NoProfile -File DFX/GPUProceduralFur/preview.ps1
 
 ## DreamGUI 面板
 
-界面源文件位于 `DreamSource/UI/GPUProceduralFur/FoxPanel.dui`。左上提示随模式更新，右上切换镜头与重置，底部切换工具或触发阵风。面板由演示关卡的控制器加载，其他关卡单独放置 Niagara 系统不会显示面板。只修改界面时，可在关闭编辑器后单独编译。
+界面源文件位于 `DreamSource/UI/GPUProceduralFur/FoxPanel.dui`。左上提示随模式更新，右上切换镜头与重置，底部切换工具或触发阵风。抚摸命中时圆环标记落点，划风时光点沿拖动路径渐隐。标记不参与点击检测。面板由演示关卡的控制器加载，其他关卡单独放置 Niagara 系统不会显示面板。只修改界面时，可在关闭编辑器后单独编译。
 
 ```powershell
 pwsh -NoProfile -File Plugins/DreamGUI/.skill/dui.ps1 compile DreamSource/UI/GPUProceduralFur/FoxPanel.dui
