@@ -57,6 +57,7 @@ void AFoxDemoController::SetTool(ETool Next)
     Tool = Next;
     Drag = EDrag::None;
     bTouching = false;
+    bSyncParameters = true;
     RefreshPanel();
 }
 
@@ -136,6 +137,7 @@ void AFoxDemoController::RunAction(EAction Action)
         Gust = EyeTime = 0;
         Offset = Speed = Tilt = TiltRate = Expression = FVector::ZeroVector;
         Fox->ReinitializeSystem();
+        bSyncParameters = true;
         SetTool(ETool::Touch);
         SetShot(1);
         break;
@@ -276,14 +278,18 @@ void AFoxDemoController::HandleDrag(FVector2D Cursor, bool Left, bool Right, boo
         }
         PreviousTouch = Touch;
     }
-    bTouching = Drag == EDrag::Pet && Contact;
-    Fox->SetVariableFloat(TEXT("User.Pressure"), bTouching ? 1.f : 0.f);
+    const bool Touching = Drag == EDrag::Pet && Contact;
+    if (bSyncParameters || Touching != bTouching)
+        Fox->SetVariableFloat(TEXT("User.Pressure"), Touching ? 1.f : 0.f);
+    bTouching = Touching;
     Animate(Dt, Push);
 }
 
 void AFoxDemoController::Animate(float Dt, FVector Push)
 {
+    const bool UpdateWind = bSyncParameters || Gust > 0.f;
     Gust *= FMath::Exp(-1.55f*Dt);
+    if (Gust < .0001f) Gust = 0.f;
     Push += WindDir*(4.5f*Gust);
     // Integrate the spring in small steps, including during low frame rates.
     const float Duration = FMath::Min(.1f, Dt);
@@ -301,12 +307,28 @@ void AFoxDemoController::Animate(float Dt, FVector Push)
     Fox->GetOwner()->SetActorLocationAndRotation(Center, FRotator(Tilt.Y,Tilt.Z,Tilt.X));
     const FTransform& Local = Fox->GetComponentTransform();
     TraceMesh->SetActorTransform(Local);
-    EyeTime -= Dt;
-    Expression = FMath::Lerp(Expression, EyeTime > 0 ? EyeTarget : FVector::ZeroVector, 1.f-FMath::Exp(-14.f*Dt));
-    Fox->SetVariableVec3(TEXT("User.Expression"), Expression);
-    Fox->SetVariableVec3(TEXT("User.Inertia"), Local.InverseTransformVectorNoScale(Speed)*-.008);
-    Fox->SetVariableVec3(TEXT("User.Wind"), FVector(.085,0,0) + Local.InverseTransformVectorNoScale(WindDir)*(.6*Gust));
-    Fox->SetVariableFloat(TEXT("User.Gust"), Gust);
+    // Always send the final resting value before suspending a parameter's updates.
+    EyeTime = FMath::Max(0.f, EyeTime-Dt);
+    const FVector Goal = EyeTime > 0 ? EyeTarget : FVector::ZeroVector;
+    if (bSyncParameters || Expression != Goal)
+    {
+        Expression = FMath::Lerp(Expression, Goal, 1.f-FMath::Exp(-14.f*Dt));
+        if (Expression.Equals(Goal, .0001)) Expression = Goal;
+        Fox->SetVariableVec3(TEXT("User.Expression"), Expression);
+    }
+    FVector Inertia = Local.InverseTransformVectorNoScale(Speed)*-.008;
+    if (Inertia.IsNearlyZero(.0001)) Inertia = FVector::ZeroVector;
+    if (bSyncParameters || Inertia != LastInertia)
+    {
+        Fox->SetVariableVec3(TEXT("User.Inertia"), Inertia);
+        LastInertia = Inertia;
+    }
+    if (UpdateWind)
+    {
+        Fox->SetVariableVec3(TEXT("User.Wind"), FVector(.085,0,0) + Local.InverseTransformVectorNoScale(WindDir)*(.6*Gust));
+        Fox->SetVariableFloat(TEXT("User.Gust"), Gust);
+    }
+    bSyncParameters = false;
 }
 
 void AFoxDemoController::PlayerTick(float DeltaSeconds)

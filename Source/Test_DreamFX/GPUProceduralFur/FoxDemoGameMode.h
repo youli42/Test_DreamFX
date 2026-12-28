@@ -59,6 +59,8 @@ private:
     FVector Tilt = FVector::ZeroVector, TiltRate = FVector::ZeroVector;
     FVector WindDir = FVector::ForwardVector, Expression = FVector::ZeroVector;
     FVector EyeTarget = FVector::ZeroVector;
+    FVector LastInertia = FVector::ZeroVector;
+    bool bSyncParameters = true;
     float EyeTime = 0, Gust = 0, Elapsed = 0;
     bool bTouching = false, bCapture = false;
 

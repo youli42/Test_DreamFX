@@ -58,6 +58,8 @@ def tick(dt):
                 ue.log(f"FoxDemo {name} pressure={pressure} gust={gust} eyes={eyes}")
                 assert (pressure > 0) == (name == "Brush"), name
                 assert (gust > 0.5) == (name == "Wind"), name
+                if name in ("Idle", "Face"):
+                    assert gust == 0 and eyes.x == eyes.y == eyes.z == 0, "Interaction did not settle"
                 if name == "Brush":
                     assert eyes.x > 0.8, eyes
                 elif name == "Wind":
