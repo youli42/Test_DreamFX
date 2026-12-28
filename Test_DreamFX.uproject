@@ -12,6 +12,11 @@
 	],
 	"Plugins": [
 		{
+			"Name": "DreamGUI",
+			"SupportedTargetPlatforms": [ "Win64", "Mac", "Linux", "IOS", "Android" ],
+			"Enabled": true
+		},
+		{
 			"Name": "PythonScriptPlugin",
 			"Enabled": true
 		},

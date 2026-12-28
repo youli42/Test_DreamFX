@@ -10,7 +10,7 @@ public class Test_DreamFX : ModuleRules
 	
 		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput" });
 
-		PrivateDependencyModuleNames.AddRange(new string[] { "Niagara", "AssetRegistry", "Slate", "SlateCore" });
+		PrivateDependencyModuleNames.AddRange(new string[] { "Niagara", "AssetRegistry", "Slate", "SlateCore", "DreamGUI", "DreamGUIControls", "DreamGUIInput" });
 
 		// Uncomment if you are using online features
 		// PrivateDependencyModuleNames.Add("OnlineSubsystem");

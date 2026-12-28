@@ -4,3 +4,6 @@
 [submodule "Plugins/DreamShader"]
 	path = Plugins/DreamShader
 	url = https://github.com/youli42/DreamShader.git
+[submodule "Plugins/DreamGUI"]
+	path = Plugins/DreamGUI
+	url = https://github.com/youli42/DreamGUI.git
