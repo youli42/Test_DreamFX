@@ -1,11 +1,28 @@
 #pragma material(Domain = Surface, ShadingModel = Unlit, BlendMode = Opaque, bUsedWithNiagaraMeshParticles = true)
 
+// The imported eye capsules are centered at X = +/-15.05, Z = -3 cm.
+/// @custom
+float3 PoseEyes(float3 p, float3 weights, float seconds)
+{
+    float x = p.x - sign(p.x)*15.05;
+    float z = p.z + 3.0;
+    float phase = abs(frac(seconds*0.239)-0.79);
+    float blink = 0.89*(1.0-smoothstep(0.004,0.032,phase));
+    float arc = 1.45 - 2.8*saturate(x*x/5.5);
+    float2 happy = float2(1.80*x, z*0.18+arc);
+    float2 calm = float2(1.86*x, z*0.15);
+    float2 surprise = float2(x*0.48+sign(p.x)*(abs(z)*0.84-2.1), z*0.76);
+    float2 start = float2(x,z);
+    float2 pose = start - float2(0,z*blink);
+    pose += weights.x*(happy-pose)+weights.y*(calm-pose)+weights.z*(surprise-pose);
+    return float3(pose.x-x,0,pose.y-z);
+}
+
 export void M_FoxEyes(inout material m)
 {
-    float phase = abs(frac(UE.Time()*0.239)-0.79);
-    float blink = 0.89 * (1.0-smoothstep(0.004,0.032,phase));
     float3 local = UE.Transform(Input = UE.WorldPosition().XYZ - UE.ParticlePositionWS(), TransformSourceType = World, TransformType = Local);
-    float3 close = float3(0.0,0.0,-(local.z+3.0)*blink);
-    m.WorldPositionOffset = UE.Transform(Input = close, TransformSourceType = Local, TransformType = World);
+    float3 weights = float3(UE.DynamicParameter().R,UE.DynamicParameter().G,UE.DynamicParameter().B);
+    float3 delta = PoseEyes(local, weights, UE.Time());
+    m.WorldPositionOffset = UE.Transform(Input = delta, TransformSourceType = Local, TransformType = World);
     m.EmissiveColor = float3(4.5,4.9,6.0);
 }

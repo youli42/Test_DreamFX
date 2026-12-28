@@ -7,7 +7,11 @@ System(Name="GPUProceduralFur/Niagara/NS_GPUProceduralFur", Root="Game")
         Vector Wind = (0.085,0.0,0.0) [ Group="Fur" ];
         Vector BrushCenter = (0.0,41.0,0.0) [ Group="Brush", Desc="局部坐标，厘米" ];
         Vector Stroke = (1.0,0.0,0.0) [ Group="Brush" ];
-        float Radius = 22.0 [ Group="Brush" ];
+        Vector BrushNormal = (0.0,1.0,0.0) [ Group="Brush" ];
+        Vector Inertia = (0.0,0.0,0.0) [ Group="Fur" ];
+        float Gust = 0.0 [ Group="Fur" ];
+        Vector Expression = (0.0,0.0,0.0) [ Group="Face", Desc="微笑、眯眼、惊喜权重" ];
+        float Radius = 28.0 [ Group="Brush" ];
         float Pressure = 0.0 [ Group="Brush", Desc="0 松开，1 压下" ];
     }
     Emitter Undercoat
@@ -20,6 +24,9 @@ System(Name="GPUProceduralFur/Niagara/NS_GPUProceduralFur", Root="Game")
         ParticleSpawn = {
             Position Particles.Position = (0.0,0.0,0.0);
             Vector Particles.Scale = (1.0,1.0,1.0);
+        }
+        ParticleUpdate = {
+            Vector4 Particles.DynamicMaterialParameter = hlsl { float4(User.Expression, 0.0) };
         }
         MeshRenderer Core
         {
@@ -46,6 +53,7 @@ System(Name="GPUProceduralFur/Niagara/NS_GPUProceduralFur", Root="Game")
         ParticleUpdate = {
             /Game/GPUProceduralFur/Niagara/NM/FurBend(
                 Wind = User.Wind, BrushCenter = User.BrushCenter, Stroke = User.Stroke,
+                BrushNormal = User.BrushNormal, Inertia = User.Inertia, Gust = User.Gust,
                 Radius = User.Radius, Pressure = User.Pressure);
         }
         MeshRenderer Tufts
