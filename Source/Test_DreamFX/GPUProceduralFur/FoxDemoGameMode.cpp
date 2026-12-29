@@ -58,6 +58,7 @@ void AFoxDemoController::SetTool(ETool Next)
     Tool = Next;
     Drag = EDrag::None;
     bTouching = false;
+    BrushPressure = PressRemaining = 0.f;
     bSyncParameters = true;
     RefreshPanel();
 }
@@ -357,14 +358,14 @@ void AFoxDemoController::HandleDrag(FVector2D Cursor, bool Left, bool Right, boo
         const FVector Travel = Touch - PreviousTouch;
         const bool Continuous = bTouching && Travel.SizeSquared() < 28.*28.;
         const FVector Velocity = !Continuous || Pixels < .10f ? FVector::ZeroVector :
-            FVector::VectorPlaneProject(Travel, Normal)*(.007/Dt);
+            FVector::VectorPlaneProject(Travel, Normal)*(.011/Dt);
         SmoothedStroke = Continuous ? FMath::Lerp(SmoothedStroke,
             Velocity.GetClampedToMaxSize(1.), 1.f-FMath::Exp(-31.f*Dt)) : FVector::ZeroVector;
         const FVector Stroke = FVector::VectorPlaneProject(SmoothedStroke, Normal);
         Fox->SetVariableVec3(TEXT("User.BrushCenter"), Touch);
         Fox->SetVariableVec3(TEXT("User.BrushNormal"), Normal);
         Fox->SetVariableVec3(TEXT("User.Stroke"), Stroke);
-        Push = -Hit.ImpactNormal*2.5 + Local.TransformVectorNoScale(Stroke)*4.;
+        Push = -Hit.ImpactNormal*3.4 + Local.TransformVectorNoScale(Stroke)*5.5;
         if (!bTouching || Pixels > .35f)
         {
             EyeTarget = Pixels > 8.f ? FVector(0,1,0) : FVector(1,0,0);
@@ -373,8 +374,24 @@ void AFoxDemoController::HandleDrag(FVector2D Cursor, bool Left, bool Right, boo
         PreviousTouch = Touch;
     }
     const bool Touching = Drag == EDrag::Pet && Contact;
-    if (bSyncParameters || Touching != bTouching)
-        Fox->SetVariableFloat(TEXT("User.Pressure"), Touching ? 1.f : 0.f);
+    // Keep the last local footprint after release, without extending the
+    // pointer, body force or expression. Even a tap gets a full spring attack.
+    const float PreviousPressure = BrushPressure;
+    if (Touching)
+    {
+        if (!bTouching) PressRemaining = .18f;
+        BrushPressure = 1.f;
+    }
+    else if (BrushPressure > 0.f)
+    {
+        BrushPressure *= FMath::Exp(-FMath::Max(0.f, Dt - PressRemaining) / .30f);
+        if (BrushPressure < .035f) BrushPressure = 0.f;
+    }
+    PressRemaining = FMath::Max(0.f, PressRemaining - Dt);
+    if (bSyncParameters)
+        Fox->SetVariableFloat(TEXT("User.Radius"), 35.f);
+    if (bSyncParameters || BrushPressure != PreviousPressure)
+        Fox->SetVariableFloat(TEXT("User.Pressure"), BrushPressure);
     bTouching = Touching;
     UpdatePointer(Dt, Drag == EDrag::Swipe && Pixels > 1.5f);
     Animate(Dt, Push);

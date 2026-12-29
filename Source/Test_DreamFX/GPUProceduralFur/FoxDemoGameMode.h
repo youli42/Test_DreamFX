@@ -76,6 +76,7 @@ private:
     FVector LastInertia = FVector::ZeroVector;
     bool bSyncParameters = true;
     float EyeTime = 0, Gust = 0, Elapsed = 0;
+    float BrushPressure = 0, PressRemaining = 0;
     bool bTouching = false, bCapture = false;
 
     void SetTool(ETool Next);
