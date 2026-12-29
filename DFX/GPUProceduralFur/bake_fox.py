@@ -70,7 +70,7 @@ def bake_locks(atlas, count):
     axes /= np.linalg.norm(axes, axis=1, keepdims=True)
     features = np.column_stack((roots, axes*10.0))
     # Shuffled patches provide stable seeds, independent of runtime density.
-    centers = features[:720].copy()
+    centers = features[:240].copy()
     for _ in range(6):
         ids = np.concatenate([
             np.square(chunk[:,None,:] - centers).sum(axis=2).argmin(axis=1)
@@ -86,8 +86,8 @@ def bake_locks(atlas, count):
     diff = centers[ids] - features
     shift = diff[:,:3] + diff[:,3:]
     shift -= axes * (shift*axes).sum(axis=1, keepdims=True)
-    atlas[y+18,x,:3] = np.clip(np.rint(shift*16.0)+128, 0, 255)
-    atlas[y+18,x,3] = np.random.default_rng(1301).integers(150,256,len(centers))[ids]
+    atlas[y+18,x,:3] = np.clip(np.rint(shift*8.0)+128, 0, 255)
+    atlas[y+18,x,3] = np.random.default_rng(1301).integers(182,256,len(centers))[ids]
 
 
 bake_locks(atlas, len(groups))

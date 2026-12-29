@@ -25,8 +25,15 @@ Module(Name="GPUProceduralFur/Niagara/NM/FurBend", Root="Game")
         float3 normal = BrushNormal*rsqrt(max(0.0001,dot(BrushNormal,BrushNormal)));
         float3 radial = delta-normal*dot(delta,normal);
         float3 drag = Stroke-normal*dot(Stroke,normal);
-        float mask = saturate(Pressure)*(1.0-smoothstep(0.0,max(0.01,Radius),length(delta)));
-        float3 brush = radial*rsqrt(4.0+dot(radial,radial))*0.88 + drag*1.18;
+        float r = length(delta)/max(0.01,Radius);
+        float press = saturate(Pressure);
+        float mask = press*(1.0-smoothstep(.20,.96,r));
+        // Replace the rest direction under the finger. An additive push alone
+        // leaves the upstream locks crossing the parting on a combed cheek.
+        float3 outward = radial*rsqrt(.64+dot(radial,radial));
+        float3 spread = outward + drag*.85;
+        spread *= rsqrt(max(1.0,dot(spread,spread)));
+        float rim = press*smoothstep(.21,.53,r)*(1.0-smoothstep(.53,1.0,r));
 
         // 沿局部风向传播，阵风附加细碎的毛尖扰动。
         float3 dir = Wind*rsqrt(max(0.0001,dot(Wind,Wind)));
@@ -36,9 +43,17 @@ Module(Name="GPUProceduralFur/Niagara/NM/FurBend", Root="Game")
         float phase = frac(dot(Particles.Color.xy,float2(191.17,93.41)))*6.283185;
         float3 target = Wind*(0.68+0.32*sin(wave)) + flutter*(0.078*Gust) + sin(phase+7.0*t)*float3(0.008,0.004,0.012)*(1.0+Gust) + Inertia + float3(0,0,-0.055);
         target -= n*dot(n,target);
-        target += mask*brush;
         target *= rsqrt(1.0+dot(target,target));
-        target -= 0.48*mask*normal;
+        // The innermost tips buckle under the contact instead of leaving
+        // a bald disk. The surrounding shafts take the full lateral push.
+        float core = 1.0-smoothstep(0.0,.16,r);
+        target = lerp(target,spread*1.08 + normal*.31 - n,mask*(1.0-.52*core)) + rim*.19*normal;
+        // Seed initialises W to one. Relax the static groom at contact and
+        // restore it progressively so the parting closes with the spring.
+        float4 rest = Particles.DynamicMaterialParameter1;
+        float compression = press*(1.0-smoothstep(0.0,.82,r));
+        rest.w = lerp(rest.w,1.0-compression,1.0-exp(-12.0*dt));
+        Particles.DynamicMaterialParameter1 = rest;
         // Velocity 存储弯曲量的一阶导数；根位置始终固定，不调用 SolveForcesAndVelocity。
         float4 state = Particles.DynamicMaterialParameter;
         float3 v = Particles.Velocity;

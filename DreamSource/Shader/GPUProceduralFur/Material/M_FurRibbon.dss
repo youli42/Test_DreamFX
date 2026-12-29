@@ -6,13 +6,15 @@ static const Texture2D FoxCurves;
 /// @slider 0.02 0.3
 uniform float HalfWidthCm = 0.099;
 /// @slider 0 1
-uniform float TipSoftness = 0.93;
+uniform float TipSoftness = 0.74;
 /// @slider 0 1
-uniform float Clump = 0.58;
+uniform float BrowSweep = 0.56;
 /// @slider 0 1
-uniform float LockGather = 0.62;
+uniform float Clump = 0.34;
+/// @slider 0 1
+uniform float LockGather = 0.58;
 /// @slider 0 0.25
-uniform float Frizz = 0.095;
+uniform float Frizz = 0.066;
 /// @slider 0 0.15
 uniform float Flyaway = 0.024;
 /// @slider 0 1
@@ -25,21 +27,24 @@ uniform float3 TipTint = float3(0.71,0.30,1.33);
 // Apply the same deformation to both endpoints of a segment. Roots stay
 // attached. Clumping is limited to the transverse component of the offset.
 /// @custom
-float3 ShapePoint(float3 p, float3 axis, float3 bend, float3 noise, float t,
+float3 ShapePoint(float3 p, float3 axis, float3 sweep, float3 bend, float3 noise, float t,
                   float len, float gather, float loose, float curl)
 {
     float3 transverse = p-axis*dot(axis,p);
     float3 shape = p-transverse*(gather*t*t*(2.0-t));
-    float trim = .36*max(len-12.5,0.0) + .12*len*smoothstep(10.0,17.0,len);
+    float trim = .48*max(len-12.0,0.0) + .12*len*smoothstep(10.0,17.0,len);
     shape -= axis*(trim*(1.0-.32*loose)*t);
-    shape += len*t*(noise*curl + noise.yzx*(.22*curl*(1.0-t)*4.0*t));
+    shape += sweep*(len*t);
+    // Give the last segment a soft hook. Both endpoints use the same seed.
+    shape += len*t*curl*(noise + noise.yzx*(.88*(1.0-t)*t) + noise.zxy*(.90*t*t*t));
     return shape + bend*(len*t*t);
 }
 
 // xyz and w carry the exact ribbon tangent and dye region to the pixel shader.
 /// @custom
 float3 ExpandPatch(Texture2D atlas, float2 uv, float3 key, float3 bend, float3 view,
-                   float width, float3 origin, float3 groom, float lockGather, out float4 flow, out float4 tuft)
+                   float width, float3 origin, float freedom, float3 groom, float lockGather, float browSweep,
+                   out float4 flow, out float4 tuft)
 {
     int instanceID = int(round(key.x*255)) + int(round(key.y*255))*256;
     int patchID = instanceID % 5469;
@@ -67,28 +72,51 @@ float3 ExpandPatch(Texture2D atlas, float2 uv, float3 key, float3 bend, float3 v
     float4 parent = atlas.Load(int3(patchID%1024,18+patchID/1024,0));
     // Long white guard hairs should feather the silhouette, not form teeth.
     float border = high.a > .3 ? 1.0 : 0.0;
-    float strength = lockGather*parent.a*smoothstep(3.0,9.0,len)*(1.0-loose)*(1.0-.48*border);
-    float3 shift = (parent.rgb*255.0-128.0)/160.0;
-    bend += shift*strength;
+    // Blend out the radial parting on the bridge, in local rest space.
+    // Keep the baked strand deviations and apply interaction afterwards.
+    float2 bridge = (origin.xz - float2(0,1)) / float2(19,16);
+    float brow = browSweep * (1.0-smoothstep(.04,1.0,dot(bridge,bridge)))
+                 * smoothstep(28.0,38.0,origin.y)*(1.0-border)*freedom;
+    float3 comb = normalize(float3(-.14+.45*bridge.y,1.0,.22+.22*bridge.y-.38*bridge.x));
+    // Lay the shaft over earlier under pressure. Split the displacement
+    // between the linear and quadratic terms without moving roots or tips.
+    float lift = frac(float(patchID)*.618034);
+    float3 lay = bend*((.30+.43*lift)*(1.0-freedom));
+    float3 sweep = (.97*comb-axis)*brow + lay;
+    bend -= lay;
+    // The tips lie over the neighboring roots instead of pointing into the camera.
+    bend += float3(.05,0,-.13)*brow;
+    // Let longer tips fall across the strand axis without stretching the bib.
+    float3 down = float3(0,0,-1) + axis*axis.z;
+    bend += down*(.12*smoothstep(6.0,13.0,len));
+    float strength = lockGather*parent.a*smoothstep(4.0,10.0,len)*(1.0-loose)*(1.0-.64*border);
+    float3 shift = (parent.rgb*255.0-128.0)/80.0;
+    // Retain some grouping at full compression as the outer locks fan out.
+    float3 rest = p+origin;
+    float ear = .613*(abs(rest.x)-22.0)+.79*(rest.z-18.0);
+    float3 lockOffset = shift*strength*(1.0-.72*brow)*lerp(.32,1.0,freedom);
+    sweep += lockOffset*.40;
+    bend += lockOffset*.60;
     float gather = groom.x*(1.0-loose)*(.92+.16*noise.z)*(1.0-.24*border);
-    float curl = groom.y*(1.0+loose) + (instanceID>=5469 ? .045 : 0.0);
-    float3 a = ShapePoint(p,axis,bend,noise,row*.25,len,gather,loose,curl);
-    float3 b = ShapePoint(q,axis,bend,noise,(row+delta)*.25,len,gather,loose,curl);
+    float curl = groom.y*(1.0+loose) + (instanceID>=5469 ? .030 : 0.0);
+    gather *= (1.0-.40*brow)*lerp(.42,1.0,freedom);
+    float3 a = ShapePoint(p,axis,sweep,bend,noise,row*.25,len,gather,loose,curl);
+    float3 b = ShapePoint(q,axis,sweep,bend,noise,(row+delta)*.25,len,gather,loose,curl);
     float3 tangent = (b-a)*delta;
     tangent *= rsqrt(max(dot(tangent,tangent),1e-8));
     // Feather the bib and ear borders in rest space, so combing can't
     // move the dye boundary relative to the strand. Keep pink ears distinct.
-    float3 rest = p+origin;
     float bib = -rest.z + 11.5*smoothstep(19.0,54.0,abs(rest.x));
-    float ear = .613*(abs(rest.x)-22.0)+.79*(rest.z-18.0);
     float cream = max(smoothstep(12.0,25.0,bib),smoothstep(29.0,45.0,ear));
     float dye = high.a > .75 ? -1.0 : (high.a > .3 ? 1.0 : cream*.86);
     flow = float4(tangent,dye);
-    tuft = float4(axis,noise.x+.5);
+    // Axis length carries compression through the same vertex interpolator.
+    tuft = float4(axis*(1.0+(1.0-freedom)*(.55+.45*lift)),noise.x+.5);
     float3 across = cross(tangent,view);
     across *= rsqrt(max(dot(across,across),0.00001));
     float side = (uv.x-id*2)*2-1;
-    float taper = (1.0-.84*uv.y*uv.y)*(.98+.24*noise.x);
+    float taper = (1.0-.93*uv.y*lerp(.20,1.0,uv.y))*(.98+.24*noise.x);
+    taper *= 1.0+.12*brow;
     return a + across*side*width*taper;
 }
 
@@ -98,6 +126,7 @@ float3 ShadeFur(float4 flow, float4 tuft, float t, float dye, float3 v, float3 r
 {
     float3 tangent = flow.xyz*rsqrt(max(dot(flow.xyz,flow.xyz),1e-8));
     float3 n = normalize(tuft.xyz);
+    float compression = saturate(dot(n,tuft.xyz)-1.0);
     float variation = tuft.w;
     int palette = int(round(dye*4));
     if (palette == 4) return 0.5 + 0.5*tangent;
@@ -110,16 +139,21 @@ float3 ShadeFur(float4 flow, float4 tuft, float t, float dye, float3 v, float3 r
     if (palette == 3) { root = float3(.016,.12,.44); tip = float3(.41,1.02,1.7); }
     float3 low = flow.w < 0.0 ? float3(.69,.15,.32) : lerp(root,float3(.85,.72,.93),flow.w);
     float3 high = flow.w < 0.0 ? float3(1.48,.63,.85) : lerp(tip,float3(1.58,1.43,1.64),flow.w);
-    float3 color = lerp(low,high,t*(.30+.70*t)*(.79+.18*variation));
+    // End-on tufts expose the dark roots between foreshortened ribbons.
+    // Approximate scattered tip light there, preserving the tangent view.
+    float endOn = smoothstep(.78,.98,dot(n,v))*(1.0-compression);
+    float3 color = lerp(low,high,t*(.30+.70*t)*(.79+.18*variation)+.18*endOn*(1.0-t));
     float diffuse = saturate(0.56+0.44*dot(n,l));
     float3 gloss = 0.10*pow(saturate(1-r*r),38.0) + high*0.15*pow(saturate(1-trt*trt),10.0);
     float rim = pow(1.0-saturate(dot(n,v)),2.4)*t*t;
     float scatter = saturate(dot(-v,l)*.5+.5);
     // Approximate self-shadow from root depth and alignment inside the tuft.
     float occlusion = ao*(1.0-t)*saturate(dot(tangent,n));
+    // Bent shafts overlap near the root. Leave individual exposed tips lit.
+    float overlap = compression*(1.0-smoothstep(.45,1.0,t));
     float3 fill = lerp(low,high,.38)*.16;
     float3 lit = (color*(.52+.85*diffuse)+fill+gloss*t*diffuse)*(.80+.20*t);
-    return lit*(1.0-.48*occlusion) + rim*high*transmission*(.28+.50*scatter);
+    return lit*(1.0-.48*occlusion)*(1.0-.55*overlap) + rim*high*transmission*(.28+.50*scatter);
 }
 
 export void M_FurRibbon(inout material m)
@@ -130,11 +164,12 @@ export void M_FurRibbon(inout material m)
     float3 center = UE.ParticlePositionWS();
     float3 view = normalize(UE.Transform(Input = UE.CameraPositionWS()-center, TransformSourceType = World, TransformType = Local));
     float3 origin = float3(UE.DynamicParameter(ParameterIndex = 1).R, UE.DynamicParameter(ParameterIndex = 1).G, UE.DynamicParameter(ParameterIndex = 1).B);
+    float freedom = UE.DynamicParameter(ParameterIndex = 1).A;
     float4 flow, tuft;
     float3 offset = ExpandPatch(FoxCurves, uv, key, bend, view, HalfWidthCm * UE.DynamicParameter().A,
-                                origin, float3(Clump,Frizz,Flyaway), LockGather, flow, tuft);
+                                origin, freedom, float3(Clump,Frizz,Flyaway), LockGather, BrowSweep, flow, tuft);
     m.WorldPositionOffset = center - UE.WorldPosition().XYZ + UE.Transform(Input = offset, TransformSourceType = Local, TransformType = World);
     m.EmissiveColor = ShadeFur(UE.VertexInterpolator(Input = flow), UE.VertexInterpolator(Input = tuft),
                                uv.y, key.z, view, RootTint, TipTint, ClusterAO, Transmission);
-    m.OpacityMask = 1.0 - TipSoftness*smoothstep(.53,1.0,uv.y);
+    m.OpacityMask = 1.0 - TipSoftness*smoothstep(.48,1.0,uv.y);
 }
