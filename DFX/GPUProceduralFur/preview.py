@@ -8,7 +8,11 @@ if "-FurPreview" not in ue.SystemLibrary.get_command_line():
     raise RuntimeError("请使用 preview.ps1 启动。")
 
 capture = "-FurCapture" in ue.SystemLibrary.get_command_line()
+native = "-FurNativeCapture" in ue.SystemLibrary.get_command_line()
 output = Path(ue.Paths.project_dir()).resolve() / "Saved"
+if native:
+    output = output / "FoxNative"
+    output.mkdir(exist_ok=True)
 editor = ue.get_editor_subsystem(ue.UnrealEditorSubsystem)
 levels = ue.get_editor_subsystem(ue.LevelEditorSubsystem)
 gameplay = ue.GameplayStatics
@@ -18,7 +22,7 @@ levels.editor_request_begin_play()
 started = time.monotonic()
 playing = False
 frame = 0
-shots = [(5, "Idle"), (6.1, "Hold"), (9, "Brush"), (10.6, "Wind"), (14, "Side"), (16, "Ear"), (18, "Face"),
+shots = [(1.8, "Blow"), (5, "Idle"), (6.1, "Hold"), (9, "Brush"), (10.6, "Wind"), (14, "Side"), (16, "Ear"), (18, "Face"),
          (22.3, "Amber"), (23.9, "Rose"), (26, "Ice"), (28, "Tangent"), (31, "Restored")]
 coats = {"Amber": (1, 16384), "Rose": (2, 16384), "Ice": (3, 5469), "Tangent": (4, 5469)}
 
@@ -62,7 +66,7 @@ def tick(dt):
                 eyes = fx.get_variable_vec3("User.Expression")[0]
                 ue.log(f"FoxDemo {name} palette={palette} guides={count} pressure={pressure} gust={gust} eyes={eyes}")
                 assert (pressure > 0) == (name in ("Brush", "Hold")), name
-                assert (gust > 0.5) == (name == "Wind"), name
+                assert (gust > 0.5) == (name in ("Blow", "Wind")), name
                 if name in ("Idle", "Face"):
                     assert gust == 0 and eyes.x == eyes.y == eyes.z == 0, "Interaction did not settle"
                 if name == "Hold":
@@ -70,7 +74,7 @@ def tick(dt):
                     assert stroke.x == stroke.y == stroke.z == 0, stroke
                 if name == "Brush":
                     assert eyes.x > 0.8, eyes
-                elif name == "Wind":
+                elif name in ("Blow", "Wind"):
                     assert eyes.z > 0.8, eyes
                 elif name == "Side":
                     assert offset.x < -80, "Orbit did not move"
@@ -79,7 +83,9 @@ def tick(dt):
                 elif name == "Face":
                     assert abs(offset.z) < 15 and offset.y < 135, offset
                 path = (output / f"Fox{name}.png").as_posix()
-                ue.SystemLibrary.execute_console_command(game, f'HighResShot 2 filename="{path}"')
+                # Preserve the live temporal history when reviewing fine hair coverage.
+                command = "Shot -nosuffix" if native else "HighResShot 2"
+                ue.SystemLibrary.execute_console_command(game, f'{command} filename="{path}"')
                 frame += 1
             if elapsed > 33:
                 finish()

@@ -1,65 +1,95 @@
-#pragma material(Domain = Surface, ShadingModel = Unlit, BlendMode = Opaque, TwoSided = true, bUsedWithNiagaraMeshParticles = true)
+#pragma material(Domain = Surface, ShadingModel = Unlit, BlendMode = Masked, DitherOpacityMask = true, OpacityMaskClipValue = 0.5, TwoSided = true, bUsedWithNiagaraMeshParticles = true)
 
 /// @default /Game/GPUProceduralFur/Mesh/T_FoxStrands
 /// @sampler LinearColor
 static const Texture2D FoxCurves;
 /// @slider 0.02 0.3
-uniform float HalfWidthCm = 0.103;
-uniform float3 RootTint = float3(0.113,0.014,0.41);
-uniform float3 TipTint = float3(0.83,0.37,1.32);
+uniform float HalfWidthCm = 0.099;
+/// @slider 0 1
+uniform float TipSoftness = 0.93;
+/// @slider 0 0.65
+uniform float Clump = 0.34;
+/// @slider 0 0.25
+uniform float Frizz = 0.095;
+/// @slider 0 0.15
+uniform float Flyaway = 0.024;
+/// @slider 0 1
+uniform float ClusterAO = 0.38;
+/// @slider 0 2
+uniform float Transmission = 0.84;
+uniform float3 RootTint = float3(0.166,0.040,0.51);
+uniform float3 TipTint = float3(0.71,0.30,1.33);
 
-// 32 roots per instance. Each row of 1024 roots occupies ten rows of RGBA8.
-// The two bytes per coordinate preserve submillimetre alignment with the FBX.
+// Apply the same deformation to both endpoints of a segment. Roots stay
+// attached. Clumping is limited to the transverse component of the offset.
 /// @custom
-float3 ExpandPatch(Texture2D atlas, float2 uv, float3 key, float3 bend, float3 view, float width)
+float3 ShapePoint(float3 p, float3 axis, float3 bend, float3 noise, float t,
+                  float len, float gather, float loose, float curl)
+{
+    float3 transverse = p-axis*dot(axis,p);
+    float3 shape = p-transverse*(gather*t*t);
+    float trim = .36*max(len-12.5,0.0) + .12*len*smoothstep(10.0,17.0,len);
+    shape -= axis*(trim*(1.0-.32*loose)*t);
+    shape += len*t*(noise*curl + noise.yzx*(.22*curl*(1.0-t)*4.0*t));
+    return shape + bend*(len*t*t);
+}
+
+// xyz and w carry the exact ribbon tangent and dye region to the pixel shader.
+/// @custom
+float3 ExpandPatch(Texture2D atlas, float2 uv, float3 key, float3 bend, float3 view,
+                   float width, float3 origin, float3 groom, out float4 flow, out float4 tuft)
 {
     int instanceID = int(round(key.x*255)) + int(round(key.y*255))*256;
     int patchID = instanceID % 5469;
     int id = int(floor(uv.x*0.5));
     int hair = patchID*32 + id;
-    int2 anchor = int2(patchID%1024,patchID/1024);
-    float3 center = atlas.Load(int3(anchor,0)).rgb*256 + atlas.Load(int3(anchor+int2(0,6),0)).rgb;
-    int2 block = int2(hair%1024,32+10*(hair/1024));
-    float t = saturate(uv.y);
-    int row = int(round(4*t));
-    int2 at = block + int2(0,row*2);
+    int row = int(round(4*saturate(uv.y)));
+    int2 at = int2(hair%1024,32+10*(hair/1024)+2*row);
     float4 high = atlas.Load(int3(at,0));
     float4 low = atlas.Load(int3(at+int2(0,1),0));
+    flow = float4(0,0,1,0);
+    tuft = float4(0,0,1,0);
     if (high.a < 0.01) return float3(0,0,0);
-    float3 p = high.rgb*256+low.rgb;
-    int2 other = at + int2(0,row==4 ? -2 : 2);
-    float3 q = atlas.Load(int3(other,0)).rgb*256 + atlas.Load(int3(other+int2(0,1),0)).rgb;
-    float lengthCm = low.a*255.0/12.0;
-    float3 tangent = normalize((q-p)*(row==4 ? -1.0 : 1.0) + 0.78*lengthCm*t*bend);
+    float3 axis = normalize(atlas.Load(int3(patchID%1024,12+patchID/1024,0)).rgb*2.0-1.0);
+    int delta = row==4 ? -1 : 1;
+    int2 other = at + int2(0,delta*2);
+    float3 p = (high.rgb*256+low.rgb)*(255.0/400.0)-80.0-origin;
+    float3 q = (atlas.Load(int3(other,0)).rgb*256+atlas.Load(int3(other+int2(0,1),0)).rgb)*(255.0/400.0)-80.0-origin;
+    float len = low.a*255.0/12.0;
+    uint seed = uint(instanceID*32+id)*747796405u+2891336453u;
+    seed = ((seed >> ((seed >> 28u)+4u)) ^ seed)*277803737u;
+    float3 noise = float3(seed&255u,(seed>>8u)&255u,(seed>>16u)&255u)/255.0-0.5;
+    float loose = float(seed>>24u)/256.0 < groom.z ? 1.0 : 0.0;
+    float gather = groom.x*(1.0-loose);
+    float curl = groom.y*(1.0+loose) + (instanceID>=5469 ? .085 : 0.0);
+    float3 a = ShapePoint(p,axis,bend,noise,row*.25,len,gather,loose,curl);
+    float3 b = ShapePoint(q,axis,bend,noise,(row+delta)*.25,len,gather,loose,curl);
+    float3 tangent = (b-a)*delta;
+    tangent *= rsqrt(max(dot(tangent,tangent),1e-8));
+    // Feather the bib and ear borders in rest space, so combing can't
+    // move the dye boundary relative to the strand. Keep pink ears distinct.
+    float3 rest = p+origin;
+    float bib = -rest.z + 11.5*smoothstep(19.0,54.0,abs(rest.x));
+    float ear = .613*(abs(rest.x)-22.0)+.79*(rest.z-18.0);
+    float cream = max(smoothstep(12.0,25.0,bib),smoothstep(29.0,45.0,ear));
+    float dye = high.a > .75 ? -1.0 : (high.a > .3 ? 1.0 : cream*.86);
+    flow = float4(tangent,dye);
+    tuft = float4(axis,noise.x+.5);
     float3 across = cross(tangent,view);
     across *= rsqrt(max(dot(across,across),0.00001));
     float side = (uv.x-id*2)*2-1;
-    float3 offset = (p-center)*(255.0/400.0) + bend*(lengthCm*t*t);
-    // Companion strands reuse the guide but fan out independently. Keep both
-    // vertices on a cross section on the same deterministic local-space arc.
-    uint seed = uint(instanceID*32+id)*747796405u+2891336453u;
-    seed = ((seed >> ((seed >> 28u)+4u)) ^ seed)*277803737u;
-    float3 jitter = float3(seed&255u,(seed>>8u)&255u,(seed>>16u)&255u)/255.0-0.5;
-    if (instanceID >= 5469)
-        offset += jitter*(0.32+lengthCm*t*(0.075+0.055*t));
-    float taper = (1.0-0.94*t*t)*(0.94+0.30*jitter.x);
-    return offset + across*side*width*taper;
+    float taper = (1.0-.84*uv.y*uv.y)*(.98+.24*noise.x);
+    return a + across*side*width*taper;
 }
 
 /// @custom
-float3 ShadeFur(Texture2D atlas, float2 uv, float3 key, float3 bend, float3 v, float3 root, float3 tip)
+float3 ShadeFur(float4 flow, float4 tuft, float t, float dye, float3 v, float3 root,
+                float3 tip, float ao, float transmission)
 {
-    int instanceID = int(round(key.x*255)) + int(round(key.y*255))*256;
-    int patchID = instanceID % 5469;
-    int hair = patchID*32 + int(floor(uv.x*0.5));
-    int2 block = int2(hair%1024,32+10*(hair/1024));
-    float4 base = atlas.Load(int3(block,0));
-    float3 endPos = atlas.Load(int3(block+int2(0,8),0)).rgb;
-    float3 n = normalize(atlas.Load(int3(patchID%1024,12+patchID/1024,0)).rgb*2.0-1.0);
-    float t = saturate(uv.y);
-    float variation = frac((instanceID*32 + floor(uv.x*0.5))*0.618034);
-    int palette = int(round(key.z*4));
-    float3 tangent = normalize((endPos-base.rgb)*16.0 + bend*(2.0*t));
+    float3 tangent = flow.xyz*rsqrt(max(dot(flow.xyz,flow.xyz),1e-8));
+    float3 n = normalize(tuft.xyz);
+    float variation = tuft.w;
+    int palette = int(round(dye*4));
     if (palette == 4) return 0.5 + 0.5*tangent;
     float3 l = normalize(float3(0.44,0.68,0.82));
     float3 h = normalize(v+l);
@@ -68,14 +98,18 @@ float3 ShadeFur(Texture2D atlas, float2 uv, float3 key, float3 bend, float3 v, f
     if (palette == 1) { root = float3(.38,.046,.013); tip = float3(1.62,.62,.145); }
     if (palette == 2) { root = float3(.45,.026,.14); tip = float3(1.59,.43,.82); }
     if (palette == 3) { root = float3(.016,.12,.44); tip = float3(.41,1.02,1.7); }
-    float3 low = base.a > 0.75 ? float3(.69,.15,.32) : (base.a > 0.3 ? float3(.85,.72,.93) : root);
-    float3 high = base.a > 0.75 ? float3(1.48,.63,.85) : (base.a > 0.3 ? float3(1.58,1.43,1.64) : tip);
-    float3 color = lerp(low,high,t*(.30+.70*t)*(.68+.29*variation));
+    float3 low = flow.w < 0.0 ? float3(.69,.15,.32) : lerp(root,float3(.85,.72,.93),flow.w);
+    float3 high = flow.w < 0.0 ? float3(1.48,.63,.85) : lerp(tip,float3(1.58,1.43,1.64),flow.w);
+    float3 color = lerp(low,high,t*(.30+.70*t)*(.79+.18*variation));
     float diffuse = saturate(0.56+0.44*dot(n,l));
-    float3 gloss = 0.13*pow(saturate(1-r*r),38.0) + high*0.21*pow(saturate(1-trt*trt),10.0);
+    float3 gloss = 0.10*pow(saturate(1-r*r),38.0) + high*0.15*pow(saturate(1-trt*trt),10.0);
     float rim = pow(1.0-saturate(dot(n,v)),2.4)*t*t;
     float scatter = saturate(dot(-v,l)*.5+.5);
-    return (color*(.57+diffuse)+gloss*t*diffuse)*(.64+.36*t) + rim*high*(.36+.52*scatter);
+    // Approximate self-shadow from root depth and alignment inside the tuft.
+    float occlusion = ao*(1.0-t)*saturate(dot(tangent,n));
+    float3 fill = lerp(low,high,.38)*.16;
+    float3 lit = (color*(.52+.85*diffuse)+fill+gloss*t*diffuse)*(.80+.20*t);
+    return lit*(1.0-.48*occlusion) + rim*high*transmission*(.28+.50*scatter);
 }
 
 export void M_FurRibbon(inout material m)
@@ -85,7 +119,12 @@ export void M_FurRibbon(inout material m)
     float3 bend = float3(UE.DynamicParameter().R, UE.DynamicParameter().G, UE.DynamicParameter().B);
     float3 center = UE.ParticlePositionWS();
     float3 view = normalize(UE.Transform(Input = UE.CameraPositionWS()-center, TransformSourceType = World, TransformType = Local));
-    float3 offset = ExpandPatch(FoxCurves, uv, key, bend, view, HalfWidthCm * UE.DynamicParameter().A);
+    float3 origin = float3(UE.DynamicParameter(ParameterIndex = 1).R, UE.DynamicParameter(ParameterIndex = 1).G, UE.DynamicParameter(ParameterIndex = 1).B);
+    float4 flow, tuft;
+    float3 offset = ExpandPatch(FoxCurves, uv, key, bend, view, HalfWidthCm * UE.DynamicParameter().A,
+                                origin, float3(Clump,Frizz,Flyaway), flow, tuft);
     m.WorldPositionOffset = center - UE.WorldPosition().XYZ + UE.Transform(Input = offset, TransformSourceType = Local, TransformType = World);
-    m.EmissiveColor = ShadeFur(FoxCurves, uv, key, bend, view, RootTint, TipTint);
+    m.EmissiveColor = ShadeFur(UE.VertexInterpolator(Input = flow), UE.VertexInterpolator(Input = tuft),
+                               uv.y, key.z, view, RootTint, TipTint, ClusterAO, Transmission);
+    m.OpacityMask = 1.0 - TipSoftness*smoothstep(.53,1.0,uv.y);
 }

@@ -6,31 +6,31 @@ float3 Night(float3 ray, float seconds)
 {
     float2 p = float2(atan2(ray.x,-ray.y),ray.z);
     float sky = smoothstep(-0.12,0.29,p.y);
-    float3 col = lerp(float3(.163,.086,.32),float3(.008,.009,.062),sky);
+    float3 col = lerp(float3(.043,.053,.156),float3(.003,.005,.029),sky);
     float waves = .10+.04*sin(p.x*9.0+seconds*.23)+.027*sin(p.x*15.0+seconds*.15);
-    col += float3(.014,.089,.123)*exp(-abs(p.y-waves)*25.0)*(.5+.5*sin(84.0*p.x+4.0*p.y+seconds*.32));
+    col += float3(.008,.026,.054)*exp(-abs(p.y-waves)*25.0)*(.5+.5*sin(84.0*p.x+4.0*p.y+seconds*.32));
     // Crescent, bloom and pinprick stars.
-    float2 moon = p-float2(-.48,.158);
+    float2 moon = p-float2(-.367,.197);
     float d = length(moon);
-    float crescent = (1.0-smoothstep(.054,.056,d))*smoothstep(.048,.050,length(moon-float2(.022,.017)));
-    col += (float3(1.33,1.1,.83)*crescent + float3(.16,.17,.29)*exp(-d*21.0))*smoothstep(.27,.38,abs(ray.x));
+    float crescent = (1.0-smoothstep(.031,.033,d))*smoothstep(.027,.029,length(moon-float2(.013,.010)));
+    col += (float3(1.15,1.08,1.19)*crescent + float3(.102,.139,.258)*exp(-d*10.0))*smoothstep(.14,.26,abs(ray.x));
     float2 cells = p*31.0;
     float2 hash = frac(sin(mul(floor(cells),float2x2(13.17,73.5,17.2,51.39)))*4235.45);
     float star = length(frac(cells)-.12-.76*hash);
     col += smoothstep(-.045,.19,p.y)*exp(-star*20.0)*smoothstep(.71,1.0,frac(hash.x*19+hash.y*7))*(.44+.27*sin(seconds*1.4+hash.x*40.0))*float3(.88,.81,1.0);
     // Three ridges and a muted reflection.
     float water = -.185;
-        float ripples = sin(p.y*735.0+seconds*.92 + sin(39.0*p.x)) + .44*sin(p.y*413.0+seconds*.7+11.0*p.x);
+    float ripples = sin(p.y*395.0+seconds*.92 + sin(39.0*p.x)) + .44*sin(p.y*213.0+seconds*.7+11.0*p.x);
     float depth = saturate((water-p.y)*8.0);
     float y = abs(p.y-water)+water + depth*.016*ripples;
     float3 ridges = col;
     for (int j=0;j<3;j++)
     {
         float x = p.x+j*2.73;
-        float peak = -.046-.042*j+.046*sin(x*16.0)+.016*cos(x*49.0)+.006*sin(x*121.0);
+        float peak = -.057-.045*j+.030*sin(x*16.0)+.016*cos(x*49.0)+.006*sin(x*121.0);
         float fog = saturate((peak-y)*9.5);
-        float3 rock = lerp(float3(.052,.036,.15),float3(.137,.123,.34),fog)/(1.0+j*.65);
-        ridges = lerp(ridges,rock,1.0-smoothstep(peak-.001,peak+.005,y));
+        float3 rock = lerp(float3(.084,.102,.235),float3(.017,.019,.083),fog)/(1.0+j*.65);
+        ridges = lerp(ridges,rock,1.0-smoothstep(peak-.006,peak+.006,y));
     }
     col = lerp(ridges,ridges*.28 + float3(.015,.022,.075)*(1.0+.17*ripples),step(p.y,water));
     float sheen = exp(-abs(moon.x)*21.0)*depth*max(0.0,ripples-.15);
@@ -41,11 +41,11 @@ float3 Night(float3 ray, float seconds)
         float2 grid = float2(p.x,p.y-seconds*.003)*float2(8.0,4.0)+float2(4.16,2.27)*k;
         float2 rnd = frac(sin(mul(floor(grid),float2x2(32.1,71.3,51.2,94.1)))*1573.81);
         float2 local = (frac(grid)-.17-.66*rnd)*float2(1,2);
-        float size = .015+.029*rnd.y;
-        float box = max(abs(local.x)*1.3,abs(local.y));
+        float size = .026+.049*rnd.y;
+        float box = length(float2(local.x*1.32,local.y*.74)) + .21*abs(local.y);
         float glow = exp(-length(local)*14.0)*(1.0-smoothstep(.095,.17,length(local)));
         float light = 1.0-smoothstep(size*.50,size*1.35,box);
-        col += float3(1.8,.58,.105)*(light+.25*glow)*smoothstep(-.185,-.12,p.y)*step(.36,rnd.x);
+        col += float3(2.1,1.06,.34)*(light+.14*glow)*smoothstep(-.185,-.12,p.y)*step(.53,rnd.x);
     }
     return col;
 }

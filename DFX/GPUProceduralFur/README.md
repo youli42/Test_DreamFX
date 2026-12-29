@@ -36,7 +36,9 @@ pwsh -NoProfile -File Plugins/DreamGUI/.skill/dui.ps1 compile DreamSource/UI/GPU
 | H | 显示或隐藏界面 |
 | R / Home | 恢复正面、紫罗兰、标准档与触摸模式，重置动态效果 |
 
-运行 `preview.ps1 -Capture` 可在后台 PIE 按按钮中心坐标回放 DreamGUI 点击和场景拖动，检查按压、表情、风强、配色和密度，在 Saved 下生成 FoxIdle、FoxHold、FoxBrush、FoxWind、FoxSide、FoxEar、FoxFace、FoxAmber、FoxRose、FoxIce、FoxTangent、FoxRestored 截图。回放绕过物理键鼠，使用与手动操作相同的拾取和响应逻辑。
+运行 `preview.ps1 -Capture` 可在后台 PIE 按按钮中心坐标回放 DreamGUI 点击和场景拖动，检查按压、表情、风强、配色和密度，在 Saved 下生成 FoxBlow、FoxIdle、FoxHold、FoxBrush、FoxWind、FoxSide、FoxEar、FoxFace、FoxAmber、FoxRose、FoxIce、FoxTangent、FoxRestored 截图。回放绕过物理键鼠，使用与手动操作相同的拾取和响应逻辑。
+
+使用 `pwsh -NoProfile -File DFX/GPUProceduralFur/preview.ps1 -NativeCapture` 可按实时视口分辨率回放同一套 13 个状态。截图保存在 `Saved/FoxNative`，重复运行会覆盖同名图。检查毛尖的时间抖动覆盖时用此模式，检查高分辨率静态细节时用 `-Capture`。阵风方向随机，比较眼形时要考虑头部倾斜方向。
 
 ## 运行时接口
 
@@ -61,8 +63,22 @@ pwsh -NoProfile -File Plugins/DreamGUI/.skill/dui.ps1 compile DreamSource/UI/GPU
 
 - `RawContent/GPUProceduralFur` 包含 Blender 5.2.2 源文件 Fox.blend、头部和双眼的 SM_FoxHead.fbx、T_FoxStrands.tga。FBX 以 0.5 比例导入，材质槽依次为眼睛和头部。头部 16,576 个四边面，FurUV 对应三组可梳理的 Hair Curves。
 - 烘焙脚本根据根位置递归分组，每簇最多 32 根。整簇打乱顺序，便于降密度时保持覆盖。1024 × 2048 RGBA8 数据纹理约占 8 MiB，线性、无压缩、无 mip。前 18 行保存簇中心与方向，从第 32 行起存每根毛的 5 个控制点。坐标高低字节拆分，Alpha 分别存毛色类别和长度。不要开启 sRGB 或纹理压缩。
-- FurSeed 读取中心与静止方向。Color.rg 编码实例编号，b 编码配色，DynamicMaterialParameter.xyz 存弹簧弯曲量，w 存宽度补偿。FurBend 按局部接触位置和风场更新各簇，毛根固定。M_FurRibbon 用 WPO 重建四段视向条带。原始 5,469 簇对应 175,000 根烘焙曲线。增加的簇循环读取曲线，用实例编号生成稳定的根部偏移和毛尖发散，随密度补偿条带宽度。按当前图集扣除末组空槽，轻量、标准和精细档分别绘制 175,000、262,128 和 524,264 根。精细档的几何开销约为标准档两倍。材质使用双层切向高光、根部压暗和轮廓光。
+- FurSeed 读取中心与静止方向。Color.rg 编码实例编号，b 编码配色，DynamicMaterialParameter.xyz 存弹簧弯曲量，w 存宽度补偿。DynamicMaterialParameter1.xyz 传递解码后的局部簇中心，省去材质逐顶点重复读取中心。FurBend 以每帧固定目标解析积分阻尼弹簧，单帧最多推进 0.1 秒，毛根固定。M_FurRibbon 用 WPO 重建四段视向条带。原始 5,469 簇对应 175,000 根烘焙曲线。增加的簇循环读取曲线，共用原始毛根，以实例编号控制发梢偏移与卷曲，随密度补偿条带宽度。按当前图集扣除末组空槽，轻量、标准和精细档分别绘制 175,000、262,128 和 524,264 根。精细档的几何开销约为标准档两倍。材质按相邻两点的变形位置求分段切线，通过 VertexInterpolator 送至像素着色和毛流视图。下颌及耳缘的渐变在静止空间计算，避免梳理时变色。
 - 各簇共享弯曲状态，未做逐段碰撞、发丝间碰撞或 OIT。预览夜景使用程序化天空材质。模型使用局部空间，侧风过强时短毛可能穿插。
+
+## 调整毛发外观
+
+`M_FurRibbon.dss` 使用 Masked 和 DitherOpacityMask。条带宽度与毛尖覆盖共同渐隐，建议配合 TSR 或 TAA。无时间累积时抖动会更明显。毛色、簇中心和弯曲数据必须由匹配的 Niagara 系统提供，更新时同时构建材质与系统。
+
+| 材质参数 | 默认值 | 含义 |
+|---|---:|---|
+| HalfWidthCm | 0.099 | 基础半宽，叠加各档密度补偿 |
+| TipSoftness | 0.93 | 条带后段渐隐强度，0 关闭覆盖衰减 |
+| Clump | 0.34 | 向簇轴聚拢的幅度，越靠近毛尖越强 |
+| Frizz | 0.095 | 逐根稳定的弯曲变化 |
+| Flyaway | 0.024 | 不聚拢、保留较长毛尖的比例 |
+| ClusterAO | 0.38 | 依据根梢位置和簇轴夹角估算的遮蔽强度 |
+| Transmission | 0.84 | 逆光轮廓的近似透射强度 |
 
 ## 修改 Blender 毛发
 

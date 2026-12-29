@@ -6,22 +6,25 @@ float3 Pool(float3 pos, float time)
 {
     float r = length(pos.xy) / 68.0;
     float angle = atan2(pos.y,pos.x);
-    float3 brass = float3(1.25,.53,.17);
-    float3 jade = float3(.20,.77,1.25);
-    float ripple = sin(44*r-2.1*time + .14*sin(5*angle + time));
+    float3 silver = float3(.24,.25,.48);
+    float3 jade = float3(.35,.30,.79);
+    float ripple = sin(18*r-2.1*time + .14*sin(5*angle + time));
     float ring = pow(saturate(.5+.5*ripple),8.0);
     float glints = pow(saturate(.5+.5*cos(angle*24.0)),16.0);
-    float3 water = lerp(float3(.011,.006,.039), float3(.063,.058,.205),smoothstep(.21,.89,r));
-    water += jade*(.02+.095*ring)*smoothstep(.20,.74,r);
-    float3 rim = float3(.022,.013,.070)+brass*(.1+.07*sin(angle*5));
-    rim += brass*(.88*smoothstep(.975,.99,r)+.64*exp(-abs(r-.912)*170));
+    float3 water = lerp(float3(.011,.006,.039), float3(.116,.070,.255),smoothstep(.21,.89,r));
+    water += jade*(.01+.044*ring)*smoothstep(.20,.74,r);
+    float3 rim = float3(.022,.013,.070)+silver*(.1+.07*sin(angle*5));
+    rim += silver*(.54*smoothstep(.975,.99,r)+.64*exp(-abs(r-.912)*170));
     rim += jade*glints*exp(-abs(r-.95)*82);
     float3 top = lerp(water,rim,smoothstep(.896,.912,r));
-    float3 side = float3(.021,.012,.059)+brass*(.12+.74*exp(-abs(pos.z-.98)*3.6));
+    float3 side = float3(.021,.012,.059)+silver*(.04+.18*exp(-abs(pos.z-.98)*3.6));
     return lerp(side,top,smoothstep(1.87,1.97,pos.z));
 }
 
 export void M_FoxMoonPool(inout material m)
 {
-    m.EmissiveColor = Pool(UE.WorldPosition().XYZ - UE.ObjectPositionWS(), UE.Time());
+    // Widen the non-colliding display plinth and reveal the contact shadow.
+    float3 local = UE.WorldPosition().XYZ - UE.ObjectPositionWS();
+    m.WorldPositionOffset = float3(local.xy*.17, -11.0);
+    m.EmissiveColor = Pool(float3(local.xy/1.17, local.z+11.0), UE.Time());
 }

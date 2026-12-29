@@ -17,7 +17,10 @@ Module(Name="GPUProceduralFur/Niagara/NM/FurSeed", Root="Game")
         Groom.LoadTexture2D(x,y,0,hi);
         Groom.LoadTexture2D(x,y+6,0,lo);
         Groom.LoadTexture2D(x,y+12,0,dir);
-        Particles.Position = (hi.xyz*256.0+lo.xyz)*(255.0/400.0)-80.0;
+        float3 center = (hi.xyz*256.0+lo.xyz)*(255.0/400.0)-80.0;
+        Particles.Position = center;
+        // Pass the decoded local origin once per patch instead of two loads per vertex.
+        Vector4 Particles.DynamicMaterialParameter1 = float4(center,1.0);
         Vector Particles.FurAxis = normalize(dir.xyz*2.0-1.0);
         Particles.Scale = float3(1,1,1);
         // 两个归一化字节传簇编号，避免低精度颜色通道丢失整数位。

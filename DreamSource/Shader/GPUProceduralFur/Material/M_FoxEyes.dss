@@ -11,7 +11,10 @@ float3 PoseEyes(float3 p, float3 weights, float seconds)
     float arc = 1.45 - 2.8*saturate(x*x/5.5);
     float2 happy = float2(1.80*x, z*0.18+arc);
     float2 calm = float2(1.86*x, z*0.15);
-    float2 surprise = float2(x*0.48+sign(p.x)*(abs(z)*0.84-2.1), z*0.76);
+    // The capsule has no rings inside |z| < 2.95. Move the two shoulders
+    // together for a chevron, keeping the outer ends round and the seam closed.
+    float arm = saturate((abs(z)-2.95)/2.9);
+    float2 surprise = float2(x*.58 + sign(p.x)*(5.2*arm-2.65), sign(z)*(.10 + 4.10*arm));
     float2 start = float2(x,z);
     float2 pose = start - float2(0,z*blink);
     pose += weights.x*(happy-pose)+weights.y*(calm-pose)+weights.z*(surprise-pose);

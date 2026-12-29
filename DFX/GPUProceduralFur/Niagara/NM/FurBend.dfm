@@ -13,7 +13,7 @@ Module(Name="GPUProceduralFur/Niagara/NM/FurBend", Root="Game")
         float Pressure = 0.0;
     }
     Body = {
-        float dt = clamp(Engine.DeltaTime,0.0,0.033333);
+        float dt = clamp(Engine.DeltaTime,0.0,0.1);
         float Particles.Age;
         Particles.Age += dt;
         float t = Particles.Age;
@@ -42,8 +42,14 @@ Module(Name="GPUProceduralFur/Niagara/NM/FurBend", Root="Game")
         // Velocity 存储弯曲量的一阶导数；根位置始终固定，不调用 SolveForcesAndVelocity。
         float4 state = Particles.DynamicMaterialParameter;
         float3 v = Particles.Velocity;
-        v += (125.0*(target-state.xyz)-15.0*v)*dt;
-        Particles.Velocity = v;
-        Particles.DynamicMaterialParameter = float4(state.xyz+v*dt,state.w);
+        // Exact damped spring with a constant target during this frame.
+        // x'' + 15 x' + 125 x = 0, x = bend - target.
+        float3 x = state.xyz-target;
+        float omega = sqrt(125.0-7.5*7.5);
+        float decay = exp(-7.5*dt);
+        float c = decay*cos(omega*dt);
+        float s = decay*sin(omega*dt)/omega;
+        Particles.Velocity = v*c - (7.5*v+125.0*x)*s;
+        Particles.DynamicMaterialParameter = float4(target+x*c+(v+7.5*x)*s,state.w);
     }
 }
