@@ -61,6 +61,36 @@ for i, ids in enumerate(groups):
     length = np.linalg.norm(np.diff(rows,axis=1),axis=2).sum(axis=1)
     section[1::2,:,3] = np.clip(np.rint(length*12),1,255)
 
+def bake_locks(atlas, count):
+    # Cluster the actual decoded patch roots. Weight rest direction as well
+    # as distance so adjacent surfaces (especially the ears) can part ways.
+    y, x = divmod(np.arange(count), 1024)
+    roots = (atlas[y,x,:3]*256.0 + atlas[y+6,x,:3])/400.0 - 80.0
+    axes = atlas[y+12,x,:3]/127.5 - 1.0
+    axes /= np.linalg.norm(axes, axis=1, keepdims=True)
+    features = np.column_stack((roots, axes*10.0))
+    # Shuffled patches provide stable seeds, independent of runtime density.
+    centers = features[:720].copy()
+    for _ in range(6):
+        ids = np.concatenate([
+            np.square(chunk[:,None,:] - centers).sum(axis=2).argmin(axis=1)
+            for chunk in np.array_split(features, 32)
+        ])
+        sums = np.zeros_like(centers)
+        np.add.at(sums, ids, features)
+        sizes = np.bincount(ids, minlength=len(centers))[:,None]
+        np.divide(sums, sizes, out=centers, where=sizes>0)
+
+    # Displacement toward the parent guide at 10 cm, transverse only.
+    # Pack in spare rows. Alpha varies strength per lock, never per replica.
+    diff = centers[ids] - features
+    shift = diff[:,:3] + diff[:,3:]
+    shift -= axes * (shift*axes).sum(axis=1, keepdims=True)
+    atlas[y+18,x,:3] = np.clip(np.rint(shift*16.0)+128, 0, 255)
+    atlas[y+18,x,3] = np.random.default_rng(1301).integers(150,256,len(centers))[ids]
+
+
+bake_locks(atlas, len(groups))
 with (folder / "T_FoxStrands.tga").open("wb") as f:
     f.write(struct.pack("<BBB9xHHBB",0,0,2,1024,2048,32,40))
     f.write(atlas[:,:,[2,1,0,3]].tobytes())

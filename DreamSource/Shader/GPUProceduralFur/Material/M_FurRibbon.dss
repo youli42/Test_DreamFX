@@ -7,8 +7,10 @@ static const Texture2D FoxCurves;
 uniform float HalfWidthCm = 0.099;
 /// @slider 0 1
 uniform float TipSoftness = 0.93;
-/// @slider 0 0.65
-uniform float Clump = 0.34;
+/// @slider 0 1
+uniform float Clump = 0.58;
+/// @slider 0 1
+uniform float LockGather = 0.62;
 /// @slider 0 0.25
 uniform float Frizz = 0.095;
 /// @slider 0 0.15
@@ -27,7 +29,7 @@ float3 ShapePoint(float3 p, float3 axis, float3 bend, float3 noise, float t,
                   float len, float gather, float loose, float curl)
 {
     float3 transverse = p-axis*dot(axis,p);
-    float3 shape = p-transverse*(gather*t*t);
+    float3 shape = p-transverse*(gather*t*t*(2.0-t));
     float trim = .36*max(len-12.5,0.0) + .12*len*smoothstep(10.0,17.0,len);
     shape -= axis*(trim*(1.0-.32*loose)*t);
     shape += len*t*(noise*curl + noise.yzx*(.22*curl*(1.0-t)*4.0*t));
@@ -37,7 +39,7 @@ float3 ShapePoint(float3 p, float3 axis, float3 bend, float3 noise, float t,
 // xyz and w carry the exact ribbon tangent and dye region to the pixel shader.
 /// @custom
 float3 ExpandPatch(Texture2D atlas, float2 uv, float3 key, float3 bend, float3 view,
-                   float width, float3 origin, float3 groom, out float4 flow, out float4 tuft)
+                   float width, float3 origin, float3 groom, float lockGather, out float4 flow, out float4 tuft)
 {
     int instanceID = int(round(key.x*255)) + int(round(key.y*255))*256;
     int patchID = instanceID % 5469;
@@ -60,8 +62,16 @@ float3 ExpandPatch(Texture2D atlas, float2 uv, float3 key, float3 bend, float3 v
     seed = ((seed >> ((seed >> 28u)+4u)) ^ seed)*277803737u;
     float3 noise = float3(seed&255u,(seed>>8u)&255u,(seed>>16u)&255u)/255.0-0.5;
     float loose = float(seed>>24u)/256.0 < groom.z ? 1.0 : 0.0;
-    float gather = groom.x*(1.0-loose);
-    float curl = groom.y*(1.0+loose) + (instanceID>=5469 ? .085 : 0.0);
+    // Neighboring patches follow one larger guide in rest space. Replicas
+    // inherit the same parting. Spare alpha is zero in the original atlas.
+    float4 parent = atlas.Load(int3(patchID%1024,18+patchID/1024,0));
+    // Long white guard hairs should feather the silhouette, not form teeth.
+    float border = high.a > .3 ? 1.0 : 0.0;
+    float strength = lockGather*parent.a*smoothstep(3.0,9.0,len)*(1.0-loose)*(1.0-.48*border);
+    float3 shift = (parent.rgb*255.0-128.0)/160.0;
+    bend += shift*strength;
+    float gather = groom.x*(1.0-loose)*(.92+.16*noise.z)*(1.0-.24*border);
+    float curl = groom.y*(1.0+loose) + (instanceID>=5469 ? .045 : 0.0);
     float3 a = ShapePoint(p,axis,bend,noise,row*.25,len,gather,loose,curl);
     float3 b = ShapePoint(q,axis,bend,noise,(row+delta)*.25,len,gather,loose,curl);
     float3 tangent = (b-a)*delta;
@@ -122,7 +132,7 @@ export void M_FurRibbon(inout material m)
     float3 origin = float3(UE.DynamicParameter(ParameterIndex = 1).R, UE.DynamicParameter(ParameterIndex = 1).G, UE.DynamicParameter(ParameterIndex = 1).B);
     float4 flow, tuft;
     float3 offset = ExpandPatch(FoxCurves, uv, key, bend, view, HalfWidthCm * UE.DynamicParameter().A,
-                                origin, float3(Clump,Frizz,Flyaway), flow, tuft);
+                                origin, float3(Clump,Frizz,Flyaway), LockGather, flow, tuft);
     m.WorldPositionOffset = center - UE.WorldPosition().XYZ + UE.Transform(Input = offset, TransformSourceType = Local, TransformType = World);
     m.EmissiveColor = ShadeFur(UE.VertexInterpolator(Input = flow), UE.VertexInterpolator(Input = tuft),
                                uv.y, key.z, view, RootTint, TipTint, ClusterAO, Transmission);
