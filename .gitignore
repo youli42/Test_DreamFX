@@ -80,7 +80,12 @@ DFX/DreamFX.code-workspace
 
 # 文本生成的 Niagara 构建产物（dfx.ps1 build 由 DFX/**.dfs 生成，可随时重建，不入库）
 /Content/NeighborGrid3D/NS/*.uasset
-/Content/NeighborGrid3D/NS/Scripts/
+/Content/NeighborGrid3D/NS/Scripts/*
+# 四个手工 Niagara 图没有 .dfm 源，按原始包路径保留。其余脚本仍是构建产物。
+!/Content/NeighborGrid3D/NS/Scripts/NS_WhatsNeighborGrid_UpdatePosition.uasset
+!/Content/NeighborGrid3D/NS/Scripts/NS_WhatsNeighborGrid_SetLeaderParticle.uasset
+!/Content/NeighborGrid3D/NS/Scripts/NS_WhatsNeighborGrid_GetLeaderPositionByIndex.uasset
+!/Content/NeighborGrid3D/NS/Scripts/NS_WhatsNeighborGrid_GetLeaderPositionByID.uasset
 /Content/Shared/NeighborGrid/Scripts/
 /Content/Samples/Niagara/*.uasset
 /Content/ScreenSpaceFluid/Niagara/NS_FluidTestCluster.uasset

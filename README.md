@@ -72,8 +72,14 @@ UE 5.8 特效实验工程，使用 DreamFX 编写 Niagara 粒子系统，使用 
 
 ## 首次构建
 
-由 DreamFX 源码生成的 Niagara 资产不随仓库提交。克隆后先关闭编辑器，在工程根目录执行以下命令，按实际安装位置调整引擎路径。
+全新克隆需安装 Git LFS，在工程根目录执行 `git submodule update --init --recursive` 和 `git lfs pull`。
+关闭编辑器，使用 UE 5.8 编译 `Test_DreamFXEditor`（Win64，Development Editor）。然后在工程根目录执行以下命令。
 
 ```powershell
-pwsh -File Plugins/DreamFX/.skill/dfx.ps1 build -All -Force -Engine 'C:\Program Files\Epic Games\UE_5.8'
+pwsh -File Plugins/DreamFX/.skill/dfx.ps1 build -All -Force
+pwsh -File Plugins/DreamFX/.skill/dfx.ps1 verify -All
 ```
+
+如需指定引擎安装目录，在命令末尾添加 `-Engine 'C:\Program Files\Epic Games\UE_5.8'`。
+全量强制构建先补齐 Niagara 所需的绒狐网格、纹理和各示例的材质，再生成 Niagara 资产。
+已有的前置资产会保留。要更新绒狐原始数据或生成演示关卡的夜景和 UI，见[绒狐完整构建说明](DFX/GPUProceduralFur/README.md)。

@@ -29,13 +29,15 @@
 /Content/Decompiled/                     旧的反编译镜像位置（已废弃）
 ```
 
+`Content/NeighborGrid3D/NS/Scripts/` 中另有四个没有 `.dfm` 源的手工脚本图，供 `NS_WhatsNeighborGrid` 引用。它们通过 Git LFS 保存，详见 [NeighborGrid3D 构建说明](DFX/NeighborGrid3D/README.md)。
+
 ### 预期后果
 
-克隆本仓库后，上述路径下的资产并不存在，引用它们的
+克隆本仓库后，上述路径下的生成资产并不存在，引用它们的
 `Content/NeighborGrid3D/Maps/LE_NeighborGrid3D.umap`、`Content/Samples/Map/L_NiagaraShowcase.umap`、
 `Content/NeighborGrid3D/BP/BP_SpawnNiagara.uasset` 等会显示资产缺失。
 
-**这是预期状态，不是拉取失败、也不是仓库损坏。** 恢复方式是在本地构建一次：
+这是预期状态。全新克隆先按[首次构建说明](README.md#首次构建)拉取递归子模块和 Git LFS 文件，关闭编辑器并编译 UE 5.8 的 `Test_DreamFXEditor`。然后在工程根目录执行以下命令，自动补齐缺失的网格、纹理和材质并构建 Niagara 资产。
 
 ```powershell
 pwsh -File Plugins/DreamFX/.skill/dfx.ps1 build -All -Force

@@ -48,8 +48,10 @@
 
 ### 构建 / 提交策略
 
-只提交文字；**编译产物不入库**（`Content/NeighborGrid3D/NS/Scripts/` 与
-`Content/Shared/NeighborGrid/Scripts/` 均已在 `.gitignore` 中排除）。
+DreamFX 生成的系统和脚本只提交文本源。`NS_WhatsNeighborGrid` 还依赖四个没有对应 `.dfm` 的手工脚本图。
+它们由 Git LFS 保存在 `Content/NeighborGrid3D/NS/Scripts/`，名称以 `NS_WhatsNeighborGrid_` 开头，
+分别是 `UpdatePosition`、`SetLeaderParticle`、`GetLeaderPositionByIndex` 和 `GetLeaderPositionByID`。
+同目录下的 `IntByTIme` 仍由 DreamFX 生成。迁移手工脚本时，同步移除对应的二进制包和忽略规则例外。
 
 ## 系统（.dfs → /Game/NeighborGrid3D/NS/）
 

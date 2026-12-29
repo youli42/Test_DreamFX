@@ -12,6 +12,11 @@ public class Test_DreamFX : ModuleRules
 
 		PrivateDependencyModuleNames.AddRange(new string[] { "Niagara", "AssetRegistry", "Slate", "SlateCore", "DreamGUI", "DreamGUIControls", "DreamGUIInput" });
 
+		if (Target.bBuildEditor)
+		{
+			PrivateDependencyModuleNames.AddRange(new[] { "DreamShader", "PythonScriptPlugin" });
+		}
+
 		// Uncomment if you are using online features
 		// PrivateDependencyModuleNames.Add("OnlineSubsystem");
 

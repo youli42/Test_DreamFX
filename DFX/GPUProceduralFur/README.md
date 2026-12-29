@@ -4,14 +4,16 @@
 
 ## 重建和预览
 
-全新克隆先在仓库根目录执行 `git submodule update --init --recursive`，包括 DreamGUI 的 msdfgen 依赖。关闭本工程的编辑器并编译 Test_DreamFXEditor（Development Editor / Win64），再执行第一条命令重建模型、材质和特效。地图本身随仓库保存，build.ps1 不覆盖关卡。在项目根目录使用 PowerShell 7。已构建的工作区可直接运行第二条命令。非默认安装路径使用 `-Engine` 指定包含 Engine 子目录的 UE 安装根目录。
+只使用 Niagara 系统时，按[工程首次构建说明](../../README.md#首次构建)执行全量强制构建即可。它会自动生成缺失的 `SM_FurPatch`，从 Git LFS 原文件导入缺失的 `SM_FoxHead` 和 `T_FoxStrands`，并补齐系统引用的三份材质。单独编译 `.dfs` 前需先备好这些依赖。
+
+体验完整演示时，准备好 Git LFS、递归子模块和 Test_DreamFXEditor（Development Editor / Win64），关闭编辑器，在项目根目录使用 PowerShell 7 执行以下命令。地图随仓库保存，build.ps1 不覆盖关卡。非默认安装路径使用 `-Engine` 指定包含 Engine 子目录的 UE 安装根目录。
 
 ```powershell
 pwsh -NoProfile -File DFX/GPUProceduralFur/build.ps1
 pwsh -NoProfile -File DFX/GPUProceduralFur/preview.ps1
 ```
 
-新克隆需要运行本目录 build.ps1。脚本生成 32 根条带的共享网格、导入 FBX 和数据纹理，用 DreamShader 检查并编译材质、验证 SM6，再用 DreamFX 构建模块与系统并运行漂移验证。最后通过 DreamUICompileWidgets 按清单生成 `/Game/GPUProceduralFur/UI/WBP_FoxPanel`。生成的资产均位于 `Content/GPUProceduralFur` 并由 Git 忽略。
+本目录的 build.ps1 会重新生成 32 根条带的共享网格、导入 FBX 和数据纹理，用 DreamShader 检查并编译包含月池和夜景在内的五份材质、验证 SM6，再用 DreamFX 构建模块与系统并运行漂移验证。最后通过 DreamUICompileWidgets 按清单生成 `/Game/GPUProceduralFur/UI/WBP_FoxPanel`。生成的资产均位于 `Content/GPUProceduralFur` 并由 Git 忽略。
 
 第二条命令是可选的快捷入口，启动独立编辑器并进入已保存演示关卡的 PIE。通过脚本启动时，结束 PIE 后预览退出。
 
