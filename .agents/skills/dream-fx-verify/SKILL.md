@@ -1,7 +1,8 @@
 ---
 name: dream-fx-verify
-description: Build or check DreamFXLang sources headlessly — one .dfs file or the whole DFX tree — turning text into Niagara system assets without opening the Unreal editor. Use when asked to verify, validate, build, compile, test, or CI-gate .dfs / .dfe / .dfm / DreamFX sources, or to check whether a Niagara effect still generates from its source.
+description: Build or check DreamFXLang sources headlessly — one .dfs file or every DreamFX source root — turning text into Niagara system assets without opening the Unreal editor. Use when asked to verify, validate, build, compile, test, or CI-gate .dfs / .dfe / .dfm / DreamFX sources, or to check whether a Niagara effect still generates from its source.
 ---
+<!-- Published from Plugins/DreamFX/.skill by sync-skills.ps1. Edit the source, not this copy. -->
 
 # dream-fx-verify `<file>` | `-All`
 
@@ -10,30 +11,10 @@ one exit code. This is the harness the other DreamFX skills call.
 
 Paths below are relative to the plugin root, `Plugins/DreamFX/`.
 
-## Prefer the `dream` MCP server when it is connected
-
-If the `dream` MCP server is available, call `dream_build` / `dream_verify` instead of the script
-below, and `dream_schema` instead of `dfx.ps1 schema`.
-
-It reaches a **running editor** through the bridge, which this script never does. Measured on this
-project: a single-file verify is 537 ms through the bridge against roughly 12 s of engine boot here,
-and a failing build reports the identical diagnostic either way. More importantly it removes the
-double-write — with an editor open there is only ever one process writing packages, so the footgun
-this page warns about below cannot happen. When no editor is running it runs this same script, and
-when the editor is *hung* it refuses both, which is the one state where neither path is safe.
-
-`dream_schema` reads the cached index off disk, so it answers in milliseconds and works with the
-editor open — the gap that made people guess input names rather than look them up.
-
-Fall back to the script when the server is not connected, and for everything the server deliberately
-does not wrap: `decompile`, `rename`, `corpus`, `mirror-diff`, `asset-diff`, `index`, `coverage`,
-`graph`. Those are low-frequency, long-running or destructive enough to want a human reading the
-output.
-
 ## Run it
 
 ```bash
-pwsh -File Plugins/DreamFX/.skill/dfx.ps1 build DFX/Samples/NS_DreamFXPhase1.dfs -Force
+pwsh -File Plugins/DreamFX/.skill/dfx.ps1 build DreamSource/FX/Samples/NS_DreamFXPhase1.dfs -Force
 ```
 
 ```bash
@@ -53,19 +34,21 @@ built. Batch edits rather than looping per file.
 Close the editor before a build. Both processes write the same packages otherwise, and the one that
 saves second wins silently; the run warns when it sees an editor but cannot tell which project that
 editor has open. Large sources are slow for a structural reason, not a fixable one —
-[Docs/performance-2026-08-08.md](../../Docs/performance-2026-08-08.md) has the measurements.
+[Docs/generation/pipeline.md](../../../Plugins/DreamFX/Docs/generation/pipeline.md#performance-why-a-full-tree-build-is-not-linear)
+has the measurements.
 
 | Argument | Effect |
 | :-- | :-- |
 | *(positional)* | the source file — absolute, or relative to the working directory |
-| `-All` | every source under every DFX root |
+| `-All` | every source under every source root (`DreamSource/FX/` of the project and of each plugin, or a legacy `DFX/`) |
 | `-Force` | bypass the provenance-hash skip. Without it an unchanged file reports `up to date` and proves nothing |
+| `-Incremental` | build only the difference from the plan the asset's last build stored, falling back to a full rebuild when that plan cannot be trusted (the log line says which). Off by default, and **not for gates**: CI and `verify` want the full rebuild's answer. It is a local edit-loop flag — see [Docs/tools/incremental-builds.md](../../../Plugins/DreamFX/Docs/tools/incremental-builds.md) |
 | `-NoSave` | build in memory without writing packages — the right flag for checking that source is valid |
 | `-CleanNew` | delete the `.uasset` files this run wrote, **but only those git reports untracked**, then report the rest |
 | `-NoWriteScope` | build the slow way, rebuilding the edit context per write. Diagnostic only — it exists so a benchmark can measure both halves on one binary |
 | `-RebuildOnStructural` | the same, one epoch further in: drop the context after every structural write instead of trusting the engine's own in-place refresh. Also the escape hatch if an engine version stops refreshing the stack group it just changed |
 | `-Project` | the `.uproject`. Defaults to the nearest one at or above the target, then the working directory |
-| `-Engine` | engine root. Defaults to the `EngineAssociation` lookup; `UE_ENGINE_ROOT` also works |
+| `-Engine` | engine root. Defaults to the `EngineAssociation` lookup (the registry, then the Epic Games Launcher's own install manifest); `UE_ENGINE_ROOT` also works |
 | `-Raw` | print the whole engine log instead of just the `LogDreamFX` lines |
 
 ## Commands
@@ -81,6 +64,7 @@ editor has open. Large sources are slow for a structural reason, not a fixable o
 | `rename <asset>:<old>:<new>` | rename an emitter safely — see below |
 | `schema <Module>` | print a module's real input signature; `-Stack` picks the stack |
 | `list` | every module the search paths expose; `-DynamicInputs` for dynamic inputs |
+| `info` | plugin, engine and OS versions for a bug report; starts nothing, prints no paths |
 
 ## The CI gate
 
@@ -112,7 +96,7 @@ existing handle.
 ## What you get back
 
 ```text
-dfx: build  project=DevTest.uproject  engine=F:\UnrealEngine\UE_Moon
+dfx: build  project=DevTest.uproject  engine=<EngineDir>
 === DreamFX build: 1 source file(s) ===
 === DreamFX done: 1 built, 0 up to date, 0 failed | 0 error(s), 0 warning(s) ===
 
@@ -199,6 +183,7 @@ A partial path disambiguates and is anchored at the end, so
 | `UnrealEditor-Cmd.exe not found at …` | the engine root is wrong — it must be the directory *containing* `Engine/` |
 | `dfx: FAILED` with no `LogDreamFX` line | re-run with `-Raw`; the failure was before DreamFX got control |
 | `0 built, 1 up to date` | add `-Force` |
+| `full rebuild (<reason>)` under `-Incremental` | not an error: the build could not trust the asset's stored plan and did the full rebuild. The reason is in the line; the table is in [Docs/tools/incremental-builds.md](../../../Plugins/DreamFX/Docs/tools/incremental-builds.md) |
 | `DFX3001` no module named X | run `dfx.ps1 list` to see what the search paths expose, or add the folder to `Settings.ModulePaths` |
 | `DFX7001` no provenance stamp | the asset was not generated from this source. Build it once |
 | `DFX7002` stale asset | source changed since the last build. Run `build` |

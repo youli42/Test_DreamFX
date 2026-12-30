@@ -25,7 +25,7 @@
 | `DreamSource/Shader/NiagaraDistort/Material/M_Distort_Sprite.dss` | `/Game/NiagaraDistort/Material/M_Distort_Sprite` | 主材质（Surface / Translucent / Unlit / NiagaraSprite） |
 | `DreamSource/Shader/NiagaraDistort/Material/MI/MI_Distort_Sprite_Default.dsi` | `/Game/NiagaraDistort/Material/MI/MI_Distort_Sprite_Default` | 默认口味的实例，面片绑的就是它 |
 | `DreamSource/Shader/NiagaraDistort/Material/M_Distort_DemoSurface.dss` | `/Game/NiagaraDistort/Material/M_Distort_DemoSurface` | 演示关卡的共用材质，颜色由各网格组件保存 |
-| `DFX/NiagaraDistort/Niagara/NS_DistortGlitch.dfs` | `/Game/NiagaraDistort/Niagara/NS_DistortGlitch` | 单个常驻 Sprite 粒子，非均匀尺寸 + 相机偏移 |
+| `DreamSource/FX/NiagaraDistort/Niagara/NS_DistortGlitch.dfs` | `/Game/NiagaraDistort/Niagara/NS_DistortGlitch` | 单个常驻 Sprite 粒子，非均匀尺寸 + 相机偏移 |
 
 构建产物一律不进 git（见仓库 AGENTS.md 第 1 条与 .gitignore）。
 
@@ -39,7 +39,7 @@ pwsh -NoProfile -File Plugins/DreamShader/.skill/dsc.ps1 compile DreamSource/Sha
 pwsh -NoProfile -File Plugins/DreamShader/.skill/dsc.ps1 compile DreamSource/Shader/NiagaraDistort/Material/M_Distort_Sprite.dss -Force
 pwsh -NoProfile -File Plugins/DreamShader/.skill/dsc.ps1 compile DreamSource/Shader/NiagaraDistort/Material/MI/MI_Distort_Sprite_Default.dsi -Force
 pwsh -NoProfile -File Plugins/DreamShader/.skill/dsc.ps1 compile DreamSource/Shader/NiagaraDistort/Material/M_Distort_DemoSurface.dss -Force
-pwsh -NoProfile -File Plugins/DreamFX/.skill/dfx.ps1 build DFX/NiagaraDistort/Niagara/NS_DistortGlitch.dfs -Force
+pwsh -NoProfile -File Plugins/DreamFX/.skill/dfx.ps1 build DreamSource/FX/NiagaraDistort/Niagara/NS_DistortGlitch.dfs -Force
 ```
 
 ## 参数（材质实例上）

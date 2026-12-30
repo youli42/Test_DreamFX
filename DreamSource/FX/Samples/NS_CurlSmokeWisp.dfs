@@ -1,5 +1,5 @@
 // 入门 3：GPU 粒子 —— SimTarget=GPU / 开关门控 / hlsl 单表达式。
-// 构建：pwsh -File Plugins/DreamFX/.skill/dfx.ps1 build DFX/Samples/NS_CurlSmokeWisp.dfs -Force
+// 构建：pwsh -File Plugins/DreamFX/.skill/dfx.ps1 build DreamSource/FX/Samples/NS_CurlSmokeWisp.dfs -Force
 // 资产：/Game/Samples/Niagara/NS_CurlSmokeWisp    展示地图：/Game/Samples/Map/L_NiagaraShowcase
 System(Name="Samples/Niagara/NS_CurlSmokeWisp")
 {

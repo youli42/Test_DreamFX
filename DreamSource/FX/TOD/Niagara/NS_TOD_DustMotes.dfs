@@ -1,5 +1,5 @@
 // TOD 环境浮尘 —— 昼夜循环场景的日间氛围粒子(M1 配套)。
-// 构建: pwsh -File Plugins/DreamFX/.skill/dfx.ps1 build DFX/TOD/Niagara/NS_TOD_DustMotes.dfs -Force
+// 构建: pwsh -File Plugins/DreamFX/.skill/dfx.ps1 build DreamSource/FX/TOD/Niagara/NS_TOD_DustMotes.dfs -Force
 // 资产: /Game/TOD/Niagara/NS_TOD_DustMotes
 //
 // 设计: 大体积低密度浮尘, 逆光时可见。慢速 Curl 噪声漂移, 生命周期两端淡入淡出,

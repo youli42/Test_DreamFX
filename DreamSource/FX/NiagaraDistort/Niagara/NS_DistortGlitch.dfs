@@ -1,5 +1,5 @@
 // 扰动后处理面片：一块贴住角色的 Sprite，材质负责在屏幕空间做失真。
-// 构建：pwsh -NoProfile -File Plugins/DreamFX/.skill/dfx.ps1 build DFX/NiagaraDistort/Niagara/NS_DistortGlitch.dfs -Force
+// 构建：pwsh -NoProfile -File Plugins/DreamFX/.skill/dfx.ps1 build DreamSource/FX/NiagaraDistort/Niagara/NS_DistortGlitch.dfs -Force
 // 资产：/Game/NiagaraDistort/Niagara/NS_DistortGlitch
 System(Name="NiagaraDistort/Niagara/NS_DistortGlitch")
 {

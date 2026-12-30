@@ -1,5 +1,5 @@
 // TOD 雪 —— 天气驱动的降雪(M3)。
-// 构建: pwsh -File Plugins/DreamFX/.skill/dfx.ps1 build DFX/TOD/Niagara/NS_TOD_Snow.dfs -Force
+// 构建: pwsh -File Plugins/DreamFX/.skill/dfx.ps1 build DreamSource/FX/TOD/Niagara/NS_TOD_Snow.dfs -Force
 // 资产: /Game/TOD/Niagara/NS_TOD_Snow
 //
 // 设计: 与 NS_TOD_Rain 同一套 User 参数协议(SpawnRateScale 0-1 由天气 SnowIntensity 驱动)。

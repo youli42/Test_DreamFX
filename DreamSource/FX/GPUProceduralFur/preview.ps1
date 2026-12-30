@@ -1,6 +1,6 @@
 param([string]$Engine = $env:UE_ENGINE_ROOT, [switch]$Capture, [switch]$NativeCapture)
 $ErrorActionPreference = 'Stop'
-$project = (Resolve-Path "$PSScriptRoot/../../Test_DreamFX.uproject").Path
+$project = (Resolve-Path "$PSScriptRoot/../../../Test_DreamFX.uproject").Path
 if (!$Engine) {
     $version = (Get-Content $project -Raw | ConvertFrom-Json).EngineAssociation
     $Engine = "$env:ProgramFiles/Epic Games/UE_$version"

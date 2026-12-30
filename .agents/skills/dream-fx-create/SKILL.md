@@ -2,6 +2,7 @@
 name: dream-fx-create
 description: Write a new DreamFXLang Niagara effect from a plain-language description, then build it headlessly to prove it compiles. Use when asked to create, author, add, or write a .dfs / .dfe / .dfm, a DreamFX effect, or a text-authored Niagara system for an Unreal project.
 ---
+<!-- Published from Plugins/DreamFX/.skill by sync-skills.ps1. Edit the source, not this copy. -->
 
 # dream-fx-create `<description>`
 
@@ -15,7 +16,7 @@ Paths below are relative to the plugin root, `Plugins/DreamFX/`.
 1. **Find the modules.** `dfx.ps1 list` prints every module the search paths expose.
 2. **Read their real signatures.** `dfx.ps1 schema <Module>` — once per module you intend to call.
    This is the step people skip and then spend twenty minutes on.
-3. **Write the file** under a `DFX/` root.
+3. **Write the file** under a source root: the project's `DreamSource/FX/`, or a plugin's.
 4. **Build it.** `dfx.ps1 build <file> -Force`.
 5. **Fix and repeat.** Diagnostics carry line and column; see
    [`dream-fx-diagnose`](../dream-fx-diagnose/SKILL.md) for what each code means.
@@ -25,7 +26,7 @@ pwsh -File Plugins/DreamFX/.skill/dfx.ps1 schema AddVelocityInCone
 ```
 
 ```bash
-pwsh -File Plugins/DreamFX/.skill/dfx.ps1 build DFX/Samples/NS_MyEffect.dfs -Force
+pwsh -File Plugins/DreamFX/.skill/dfx.ps1 build DreamSource/FX/Samples/NS_MyEffect.dfs -Force
 ```
 
 ## Skeleton
@@ -74,7 +75,7 @@ System(Name="Samples/NS_MyEffect", Root="Plugin.DreamFX")
    lowers to has one output pin and no body to put them in. Multi-statement logic goes in a `.dfm`
    **`Module`**, whose body is emitted verbatim — not a `DynamicInput`, whose body the translator
    wraps as `Output = (Type)( ... );` and which is therefore under the same one-expression limit.
-   See [`Docs/language/dfm.md`](../../Docs/language/dfm.md).
+   See [`Docs/language/dfm.md`](../../../Plugins/DreamFX/Docs/language/dfm.md).
 5. **A short module name that matches twice is refused, not guessed.** Disambiguate with a partial
    path: `Spawn/Initialization/InitializeParticle` selects that asset and not its `V2/` sibling.
 6. **Generating a `.dfm` needs MoonEngine.** Writing HLSL onto a Niagara custom node uses export
@@ -119,12 +120,12 @@ expression, an `hlsl` block or a dynamic input, because inference only works on 
 | omitted, or `"Game"` | `/Game` |
 | `"Plugin.MoonToon"` | `/MoonToon` |
 
-Source lives under a `DFX/` directory — the project's, or a plugin's. `-All` finds every one.
+Source lives under a `DreamSource/FX/` directory — the project's (set in *Project Settings ▸ Dream Source ▸ FX*), or a plugin's. A project or plugin still on the old `DFX/` keeps working, with a deprecation warning; write new files where its existing sources are. `-All` finds every root. See `Docs/getting-started/project-layout.md`.
 
 ## See also
 
-- [`Docs/language/`](../../Docs/language/README.md) — the full syntax, one page per file kind plus
+- [`Docs/language/`](../../../Plugins/DreamFX/Docs/language/README.md) — the full syntax, one page per file kind plus
   the value modes and the `L*` rules
-- [`Docs/getting-started.md`](../../Docs/getting-started.md) — the same loop as prose, for a human
+- [`Docs/getting-started/quickstart.md`](../../../Plugins/DreamFX/Docs/getting-started/quickstart.md) — the same loop as prose, for a human
 - [`dream-fx-verify`](../dream-fx-verify/SKILL.md) — the build harness and its flags
 - [`dream-fx-diagnose`](../dream-fx-diagnose/SKILL.md) — what each diagnostic code means

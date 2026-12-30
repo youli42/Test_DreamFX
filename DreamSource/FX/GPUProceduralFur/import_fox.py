@@ -3,7 +3,7 @@ from pathlib import Path
 import sys
 import unreal as ue
 
-raw = Path(__file__).resolve().parents[2] / "RawContent/GPUProceduralFur"
+raw = Path(__file__).resolve().parents[3] / "RawContent/GPUProceduralFur"
 folder = "/Game/GPUProceduralFur/Mesh"
 tools = ue.AssetToolsHelpers.get_asset_tools()
 missing_only = "--missing-only" in sys.argv

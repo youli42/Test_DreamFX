@@ -2,6 +2,7 @@
 name: dream-fx-decompile
 description: Export an existing Unreal Niagara system back into DreamFXLang source headlessly, so a hand-built effect can be migrated to a text source file. Use when asked to decompile, export, reverse, convert, or migrate a Niagara system / NS asset to .dfs, or to report how much of a project's VFX DreamFX can represent.
 ---
+<!-- Published from Plugins/DreamFX/.skill by sync-skills.ps1. Edit the source, not this copy. -->
 
 # dream-fx-decompile `<asset path>`
 
@@ -9,7 +10,7 @@ Turns a `UNiagaraSystem` back into a `.dfs`. The migration path for effects that
 the round-trip check that keeps the generator honest.
 
 ```bash
-pwsh -File Plugins/DreamFX/.skill/dfx.ps1 decompile /Game/FX/NS_Spark -Out DFX/NS_Spark.dfs
+pwsh -File Plugins/DreamFX/.skill/dfx.ps1 decompile /Game/FX/NS_Spark -Out DreamSource/FX/NS_Spark.dfs
 ```
 
 Without `-Out` the source goes to the log.
@@ -25,7 +26,7 @@ Without `-Out` the source goes to the log.
 An export's `Name=` is **not** the asset it was read from. `/Game/FX/NS_Spark` exports as
 `Name="Decompiled/FX/NS_Spark"`, so building the file writes `/Game/Decompiled/FX/NS_Spark` — a
 mirror — and the original cannot be reached however the file is edited. That is what makes the whole
-`DFX/Decompiled/` tree ordinary source: saving an export rebuilds its mirror, and `build -All`, lint
+`DreamSource/FX/Decompiled/` tree (the *Decompiled Output Directory*) ordinary source: saving an export rebuilds its mirror, and `build -All`, lint
 and CI cover it like anything else.
 
 Rehoming is idempotent, so re-exporting a mirror reproduces the mirror's own source rather than

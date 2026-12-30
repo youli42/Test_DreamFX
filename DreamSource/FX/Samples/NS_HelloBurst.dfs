@@ -1,5 +1,5 @@
 // 入门 1：语言骨架 —— System / Emitter / 四个堆栈 / 静态开关 / 曲线字面量。
-// 构建：pwsh -File Plugins/DreamFX/.skill/dfx.ps1 build DFX/Samples/NS_HelloBurst.dfs -Force
+// 构建：pwsh -File Plugins/DreamFX/.skill/dfx.ps1 build DreamSource/FX/Samples/NS_HelloBurst.dfs -Force
 // 资产：/Game/Samples/Niagara/NS_HelloBurst    展示地图：/Game/Samples/Map/L_NiagaraShowcase
 System(Name="Samples/Niagara/NS_HelloBurst")
 {

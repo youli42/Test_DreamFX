@@ -1,5 +1,5 @@
 // 入门 2：参数化 —— Group 作用域 User 参数 / 链接 / 动态输入嵌套 / 赋值 / Bind。
-// 构建：pwsh -File Plugins/DreamFX/.skill/dfx.ps1 build DFX/Samples/NS_MagicFountain.dfs -Force
+// 构建：pwsh -File Plugins/DreamFX/.skill/dfx.ps1 build DreamSource/FX/Samples/NS_MagicFountain.dfs -Force
 // 资产：/Game/Samples/Niagara/NS_MagicFountain    展示地图：/Game/Samples/Map/L_NiagaraShowcase
 System(Name="Samples/Niagara/NS_MagicFountain")
 {

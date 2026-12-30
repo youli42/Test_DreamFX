@@ -4,7 +4,7 @@ import struct
 import bpy
 import numpy as np
 
-folder = Path(__file__).resolve().parents[2] / "RawContent/GPUProceduralFur"
+folder = Path(__file__).resolve().parents[3] / "RawContent/GPUProceduralFur"
 bpy.ops.wm.open_mainfile(filepath=str(folder / "Fox.blend"))
 samples, coats = [], []
 for name, code in (("Violet", 32), ("Vanilla", 128), ("Rose", 224)):

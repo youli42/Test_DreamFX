@@ -1,4 +1,4 @@
-# DFX/TOD —— 昼夜循环系统 Niagara 文本源
+# DreamSource/FX/TOD —— 昼夜循环系统 Niagara 文本源
 
 TOD(Time of Day)系统的 DreamFXLang 文本源。由 `Plugins/DreamFX/.skill/dfx.ps1 build` 编译为
 Niagara 资产,产物落地 `Content/TOD/Niagara/`(见根 `.gitignore`,产物可随时重建,不入 git)。
@@ -6,7 +6,7 @@ Niagara 资产,产物落地 `Content/TOD/Niagara/`(见根 `.gitignore`,产物可
 ## 目录
 
 ```
-DFX/TOD/Niagara/   Niagara 系统源(.dfs)与脚本模块(.dfm)/发射器(.dfe)
+DreamSource/FX/TOD/Niagara/   Niagara 系统源(.dfs)与脚本模块(.dfm)/发射器(.dfe)
 ```
 
 ## 资产命名
@@ -21,7 +21,7 @@ DFX/TOD/Niagara/   Niagara 系统源(.dfs)与脚本模块(.dfm)/发射器(.dfe)
 ## 构建
 
 ```powershell
-pwsh -File Plugins/DreamFX/.skill/dfx.ps1 build DFX/TOD/Niagara/NS_TOD_DustMotes.dfs -Force
+pwsh -File Plugins/DreamFX/.skill/dfx.ps1 build DreamSource/FX/TOD/Niagara/NS_TOD_DustMotes.dfs -Force
 pwsh -File Plugins/DreamFX/.skill/dfx.ps1 build -All -Force   # 全量
 ```
 

@@ -7,7 +7,7 @@
 
 ## 1. 可以从文本编译出来的 uasset 不进入 git 管理
 
-**凡是可以由 DreamFXLang 文本源（`DFX/**/*.dfs`，以及生成模块的 `.dfm`）编译出来的 `.uasset`，一律不纳入 git 管理。**
+**凡是可以由 DreamFXLang 文本源（`DreamSource/FX/**/*.dfs`，以及生成模块的 `.dfm`）编译出来的 `.uasset`，一律不纳入 git 管理。**
 
 理由：文本源是唯一真源，资产是 `dfx.ps1 build` 的产物，随时可由文本重建；把产物入库会让同一次改动产生两份需要保持同步的副本（编辑器手改、构建重写、合并冲突），并让仓库体积随每次构建增长。
 
@@ -29,7 +29,7 @@
 /Content/Decompiled/                     旧的反编译镜像位置（已废弃）
 ```
 
-`Content/NeighborGrid3D/NS/Scripts/` 中另有四个没有 `.dfm` 源的手工脚本图，供 `NS_WhatsNeighborGrid` 引用。它们通过 Git LFS 保存，详见 [NeighborGrid3D 构建说明](DFX/NeighborGrid3D/README.md)。
+`Content/NeighborGrid3D/NS/Scripts/` 中另有四个没有 `.dfm` 源的手工脚本图，供 `NS_WhatsNeighborGrid` 引用。它们通过 Git LFS 保存，详见 [NeighborGrid3D 构建说明](DreamSource/FX/NeighborGrid3D/README.md)。
 
 ### 预期后果
 

@@ -1,5 +1,5 @@
 // TOD 雨 —— 天气驱动的雨幕(M3)。
-// 构建: pwsh -File Plugins/DreamFX/.skill/dfx.ps1 build DFX/TOD/Niagara/NS_TOD_Rain.dfs -Force
+// 构建: pwsh -File Plugins/DreamFX/.skill/dfx.ps1 build DreamSource/FX/TOD/Niagara/NS_TOD_Rain.dfs -Force
 // 资产: /Game/TOD/Niagara/NS_TOD_Rain
 //
 // 设计: 固定大区域(组件为中心 50m x 50m x 18m 盒)匀速下落雨丝, GPU 模拟。

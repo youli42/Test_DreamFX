@@ -1,4 +1,4 @@
-# DFX/NeighborGrid3D — NeighborGrid3D 工具箱文本源
+# DreamSource/FX/NeighborGrid3D — NeighborGrid3D 工具箱文本源
 
 由 Test_Niagara 的 NeighborGrid3D 演示内容迁移而来。所有 `.dfs` 直接构建**原位**资产
 （`Name="NeighborGrid3D/..."` → `/Game/NeighborGrid3D/...`），不再走 `Decompiled/` 镜像命名空间。
@@ -68,7 +68,7 @@ DreamFX 生成的系统和脚本只提交文本源。`NS_WhatsNeighborGrid` 还�
 原为导出器抽取的独立脚本资产，`.dfs` 按路径引用。**2026-10 起逐个文本化**（schema → .dfm → build → 签名等价验证），
 随后做过一轮**模块合并**（以 `NS_NeighborGrid3D_Out` 的算法为准）。
 **2026-10-10 拆层**：纯网格基础设施 `InitializeGrid` / `FillGridModule` 上移至
-`DFX/Shared/NeighborGrid/Scripts/`（引擎路径 `/Game/Shared/NeighborGrid/Scripts/`，更名 `NeighborGrid_*`，
+`DreamSource/FX/Shared/NeighborGrid/Scripts/`（引擎路径 `/Game/Shared/NeighborGrid/Scripts/`，更名 `NeighborGrid_*`，
 去掉 `NS_NeighborGrid3D_` 前缀），供 Boids 等外部效果按路径复用，不再反向依赖演示目录；
 四个系统的调用点已全部改指新路径。`QueryGrid` / `UpdateHit` 属碰撞演示域逻辑，留在本目录。
 
@@ -94,7 +94,7 @@ DreamFX 生成的系统和脚本只提交文本源。`NS_WhatsNeighborGrid` 还�
 - 合并只统一算法，不统一调参：各调用点的显式传参保留（基础版 UpdateHit `FadeSpeed=2`、Out/Show `=20`；
   Show 的 QueryGrid Stage `NumIterations=3`）。
 - 被取代的 10 份 `.dfm` 源文件已删除；Content 里对应脚本资产成为孤儿（构建产物本就不入库），可在编辑器中清理。
-- 跨树同步：`DFX/Boids/README.md` 的复用引用已改为共享规范路径。
+- 跨树同步：`DreamSource/FX/Boids/README.md` 的复用引用已改为共享规范路径。
 
 ### 现存 6 份（本目录 4 份 + Shared 2 份）
 
@@ -177,9 +177,9 @@ DreamFX 生成的系统和脚本只提交文本源。`NS_WhatsNeighborGrid` 还�
 
 ```bash
 # 编辑器需关闭（build 会写包）
-pwsh -File Plugins/DreamFX/.skill/dfx.ps1 build DFX/NeighborGrid3D/NS/<name>.dfs -Force
+pwsh -File Plugins/DreamFX/.skill/dfx.ps1 build DreamSource/FX/NeighborGrid3D/NS/<name>.dfs -Force
 # 只读校验（编辑器开着也安全）
-pwsh -File Plugins/DreamFX/.skill/dfx.ps1 verify DFX/NeighborGrid3D/NS/<name>.dfs
+pwsh -File Plugins/DreamFX/.skill/dfx.ps1 verify DreamSource/FX/NeighborGrid3D/NS/<name>.dfs
 pwsh -File Plugins/DreamFX/.skill/dfx.ps1 lint  -All
 ```
 

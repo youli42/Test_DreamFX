@@ -4,7 +4,7 @@ import bpy
 import numpy as np
 from mathutils import Vector
 
-root = Path(__file__).resolve().parents[2]
+root = Path(__file__).resolve().parents[3]
 out = root / "RawContent" / "GPUProceduralFur"
 out.mkdir(parents=True, exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)

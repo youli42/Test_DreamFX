@@ -18,7 +18,7 @@ static void PrepareDreamFXAssets()
 {
 	const FString Content = FPaths::ProjectContentDir();
 	const FString FurMesh = Content / TEXT("GPUProceduralFur/Mesh");
-	const FString FurScripts = FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("DFX/GPUProceduralFur"));
+	const FString FurScripts = FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("DreamSource/FX/GPUProceduralFur"));
 	auto RunImport = [&FurScripts](const TCHAR* Script)
 	{
 		IPythonScriptPlugin* Python = IPythonScriptPlugin::Get();

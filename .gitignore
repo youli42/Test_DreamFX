@@ -72,13 +72,16 @@ ue-mcp.local.yml
 !/DreamSource/UI/**/*.dui
 !/DreamSource/UI/GPUProceduralFur/widgets.json
 !/DreamSource/Shader/.dreampass/**
-!/DFX/**/*
+!/DreamSource/FX/**/*
 # 生成的模块索引（dfx.ps1 index 可随时重建）
-DFX/.dfx-index.json*
+/DreamSource/FX/.dreamfx/
+/DreamSource/FX/.dfx-index.json*
+/DreamSource/FX/**/__pycache__/
 # 编辑器自动生成的 VSCode 工作区文件
-DFX/DreamFX.code-workspace
+/DreamSource/FX/DreamFX.code-workspace
+/DreamSource/FX/.vscode/
 
-# 文本生成的 Niagara 构建产物（dfx.ps1 build 由 DFX/**.dfs 生成，可随时重建，不入库）
+# 文本生成的 Niagara 构建产物（dfx.ps1 build 由 DreamSource/FX/**/*.dfs 生成，可随时重建，不入库）
 /Content/NeighborGrid3D/NS/*.uasset
 /Content/NeighborGrid3D/NS/Scripts/*
 # 四个手工 Niagara 图没有 .dfm 源，按原始包路径保留。其余脚本仍是构建产物。
@@ -102,7 +105,7 @@ DFX/DreamFX.code-workspace
 /Content/Base/Material/MF/MF_PP_NormalConvolutionKernel.uasset
 /Content/Base/Material/MF/MF_PP_NormalFresnel.uasset
 /Content/Base/Material/MF/MF_PP_StencilConvolutionKernel.uasset
-# TOD 昼夜系统:DFX/TOD/Niagara 文本构建产物,可随时重建,不入库
+# TOD 昼夜系统:DreamSource/FX/TOD/Niagara 文本构建产物,可随时重建,不入库
 /Content/TOD/Niagara/
 # 旧的反编译镜像构建位置（已被原位构建取代，残留不入库）
 /Content/Decompiled/
@@ -139,7 +142,7 @@ Session.vim
 # Visual Studio
 .vs
 
-# 扰动后处理效果（源文件在 DreamSource/Shader/NiagaraDistort、DFX/NiagaraDistort）
+# 扰动后处理效果（源文件在 DreamSource/Shader/NiagaraDistort、DreamSource/FX/NiagaraDistort）
 /Content/NiagaraDistort/Material/M_Distort_*.uasset
 /Content/NiagaraDistort/Material/MF/MF_Distort_*.uasset
 /Content/NiagaraDistort/Material/MI/MI_Distort_*.uasset

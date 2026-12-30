@@ -1,12 +1,12 @@
-# DFX/Boids — 基于 NeighborGrid3D 的 Boids 集群（文本源）
+# DreamSource/FX/Boids — 基于 NeighborGrid3D 的 Boids 集群（文本源）
 
-工作区横跨两棵树（Niagara 文本源在 DFX，关卡在 UE Content）：
+工作区横跨两棵树（Niagara 文本源在 DreamSource/FX，关卡在 UE Content）：
 
 | 位置 | 内容 | 对应引擎路径 |
 | --- | --- | --- |
-| `DFX/Boids/Niagara/` | `NS_Boids.dfs`（Niagara 系统）文本源 | 构建到 `/Game/Boids/Niagara/NS_Boids`（原位） |
-| `DFX/Boids/Niagara/NM/` | 7 份 `.dfm`（模块）文本源（含调试网格 `BoidsDebugGrid`） | 构建到 `/Game/Boids/Niagara/NM/...`（原位） |
-| `DFX/Boids/Niagara/NE/` | `BoidsDebugGrid.dfe`（可复用调试发射器）。`.dfe` 自身不产资产（DFX5097），由 `.dfs` 的 `from` 拷入 | 无（只有文本源） |
+| `DreamSource/FX/Boids/Niagara/` | `NS_Boids.dfs`（Niagara 系统）文本源 | 构建到 `/Game/Boids/Niagara/NS_Boids`（原位） |
+| `DreamSource/FX/Boids/Niagara/NM/` | 7 份 `.dfm`（模块）文本源（含调试网格 `BoidsDebugGrid`） | 构建到 `/Game/Boids/Niagara/NM/...`（原位） |
+| `DreamSource/FX/Boids/Niagara/NE/` | `BoidsDebugGrid.dfe`（可复用调试发射器）。`.dfe` 自身不产资产（DFX5097），由 `.dfs` 的 `from` 拷入 | 无（只有文本源） |
 | `Content/Boids/Niagara/NM/` | 上述 `.dfm` 的构建产物（`.uasset`，不入库） | 同上 |
 | `Content/Boids/Maps/` | 关卡。`.umap` 无法由 DFX 文本表达，在编辑器内创建后保存到这里（`.gitignore` 只收 `.uasset`/`.umap`，无需占位文件） | `/Game/Boids/Maps/...` |
 
@@ -29,7 +29,7 @@
 ## 命名约定
 
 源文件所在目录镜像资产目录：`Name=` 就是资产路径去掉 `/Game/` 前缀，`Root="Game"` → 原位构建。
-例：`DFX/Boids/Niagara/NM/BoidsQueryGrid.dfm` 的 `Name="Boids/Niagara/NM/BoidsQueryGrid"`
+例：`DreamSource/FX/Boids/Niagara/NM/BoidsQueryGrid.dfm` 的 `Name="Boids/Niagara/NM/BoidsQueryGrid"`
 → `/Game/Boids/Niagara/NM/BoidsQueryGrid`。
 
 `NM/` 放模块、`NE/` 放可复用发射器、`Niagara/` 根放系统（与 NeighborGrid3D 的 `NS/` + `NM/` + `NE/` 分层同构）。
@@ -39,7 +39,7 @@
 ## 计划（Boids 管线，复用 NeighborGrid3D）
 
 - **复用**（按路径引用现成资产，不复制；2026-10-10 起这些基础设施已上移至共享目录
-  `DFX/Shared/NeighborGrid/`，与 NeighborGrid3D 演示目录解耦）：
+  `DreamSource/FX/Shared/NeighborGrid/`，与 NeighborGrid3D 演示目录解耦）：
   - `Shared/NeighborGrid/Scripts/NeighborGrid_InitializeGrid`（原 `NS_NeighborGrid3D_InitializeGrid`，四系统合一份）→ SystemSpawn 里 `SetNumCells`
   - `Shared/NeighborGrid/Scripts/NeighborGrid_FillGridModule`（原 `NS_NeighborGrid3D_FillGridModule`）→ Stage FillGrid
   - `Shared/NeighborGrid/NM/Grid3D_CreateUnitToWorldTransform`（图模块，编辑器内迁移）→ SystemUpdate
@@ -130,10 +130,10 @@ pwsh -File Plugins/DreamShader/.skill/dsc.ps1 check   DreamSource/Shader/Boids/M
 pwsh -File Plugins/DreamShader/.skill/dsc.ps1 compile DreamSource/Shader/Boids/Material/M_BoidsCellCount.dss -Force
 
 for m in BoidsAssignSchool BoidsMultiSchoolQuery BoidsSpawnSchool BoidsInitializeGrid BoidsFillGrid BoidsQueryGrid BoidsDebugGrid; do
-  pwsh -File Plugins/DreamFX/.skill/dfx.ps1 build "DFX/Boids/Niagara/NM/$m.dfm" -Force
+  pwsh -File Plugins/DreamFX/.skill/dfx.ps1 build "DreamSource/FX/Boids/Niagara/NM/$m.dfm" -Force
 done
-pwsh -File Plugins/DreamFX/.skill/dfx.ps1 build  DFX/Boids/Niagara/NS_Boids.dfs -Force
-pwsh -File Plugins/DreamFX/.skill/dfx.ps1 verify DFX/Boids/Niagara/NS_Boids.dfs
+pwsh -File Plugins/DreamFX/.skill/dfx.ps1 build  DreamSource/FX/Boids/Niagara/NS_Boids.dfs -Force
+pwsh -File Plugins/DreamFX/.skill/dfx.ps1 verify DreamSource/FX/Boids/Niagara/NS_Boids.dfs
 ```
 
 > 本机 `EngineAssociation`（5.8）未写入注册表，`dfx.ps1` 解析不到引擎，需追加

@@ -4,13 +4,13 @@
 
 ## 重建和预览
 
-只使用 Niagara 系统时，按[工程首次构建说明](../../README.md#首次构建)执行全量强制构建即可。它会自动生成缺失的 `SM_FurPatch`，从 Git LFS 原文件导入缺失的 `SM_FoxHead` 和 `T_FoxStrands`，并补齐系统引用的三份材质。单独编译 `.dfs` 前需先备好这些依赖。
+只使用 Niagara 系统时，按[工程首次构建说明](../../../README.md#首次构建)执行全量强制构建即可。它会自动生成缺失的 `SM_FurPatch`，从 Git LFS 原文件导入缺失的 `SM_FoxHead` 和 `T_FoxStrands`，并补齐系统引用的三份材质。单独编译 `.dfs` 前需先备好这些依赖。
 
 体验完整演示时，准备好 Git LFS、递归子模块和 Test_DreamFXEditor（Development Editor / Win64），关闭编辑器，在项目根目录使用 PowerShell 7 执行以下命令。地图随仓库保存，build.ps1 不覆盖关卡。非默认安装路径使用 `-Engine` 指定包含 Engine 子目录的 UE 安装根目录。
 
 ```powershell
-pwsh -NoProfile -File DFX/GPUProceduralFur/build.ps1
-pwsh -NoProfile -File DFX/GPUProceduralFur/preview.ps1
+pwsh -NoProfile -File DreamSource/FX/GPUProceduralFur/build.ps1
+pwsh -NoProfile -File DreamSource/FX/GPUProceduralFur/preview.ps1
 ```
 
 本目录的 build.ps1 会重新生成 32 根条带的共享网格、导入 FBX 和数据纹理，用 DreamShader 检查并编译包含月池和夜景在内的五份材质、验证 SM6，再用 DreamFX 构建模块与系统并运行漂移验证。最后通过 DreamUICompileWidgets 按清单生成 `/Game/GPUProceduralFur/UI/WBP_FoxPanel`。生成的资产均位于 `Content/GPUProceduralFur` 并由 Git 忽略。
@@ -40,7 +40,7 @@ pwsh -NoProfile -File Plugins/DreamGUI/.skill/dui.ps1 compile DreamSource/UI/GPU
 
 运行 `preview.ps1 -Capture` 可在后台 PIE 按按钮中心坐标回放 DreamGUI 点击和场景拖动，检查按压、表情、风强、配色和密度，在 Saved 下生成 FoxBlow、FoxIdle、FoxHold、FoxBrush、FoxWind、FoxSide、FoxEar、FoxFace、FoxAmber、FoxRose、FoxIce、FoxTangent、FoxRestored 截图。回放绕过物理键鼠，使用与手动操作相同的拾取和响应逻辑。
 
-使用 `pwsh -NoProfile -File DFX/GPUProceduralFur/preview.ps1 -NativeCapture` 可按实时视口分辨率回放同一套 13 个状态。截图保存在 `Saved/FoxNative`，重复运行会覆盖同名图。检查毛尖的时间抖动覆盖时用此模式，检查高分辨率静态细节时用 `-Capture`。阵风方向随机，比较眼形时要考虑头部倾斜方向。
+使用 `pwsh -NoProfile -File DreamSource/FX/GPUProceduralFur/preview.ps1 -NativeCapture` 可按实时视口分辨率回放同一套 13 个状态。截图保存在 `Saved/FoxNative`，重复运行会覆盖同名图。检查毛尖的时间抖动覆盖时用此模式，检查高分辨率静态细节时用 `-Capture`。阵风方向随机，比较眼形时要考虑头部倾斜方向。
 
 ## 运行时接口
 
@@ -93,7 +93,7 @@ FurBend 把触点周围的目标方向转向接触切平面的径向，拖动时
 保持 Violet、Vanilla、Rose 三组曲线、总数 175,000、每根 5 个点及底模坐标系。保存 Fox.blend 后执行下列命令，再运行 build.ps1。若改了底模，需同时更新 FBX。
 
 ```powershell
-blender -b --factory-startup --python-exit-code 1 -P DFX/GPUProceduralFur/bake_fox.py
+blender -b --factory-startup --python-exit-code 1 -P DreamSource/FX/GPUProceduralFur/bake_fox.py
 ```
 
 `fox.py` 是初始建模脚本，运行会覆盖 .blend 和 .fbx，并在 Saved 输出 FoxFront.png 和 FoxAngle.png。手工梳理后请先另存副本。

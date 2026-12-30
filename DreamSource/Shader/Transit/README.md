@@ -25,5 +25,5 @@ UI 材质的 Progress 和粒子系统的 User.Progress 均从 0 线性推进至 
 ```powershell
 pwsh -NoProfile -File Plugins/DreamShader/.skill/dsc.ps1 compile DreamSource/Shader/Transit/Material/M_GridDive.dss -Force
 pwsh -NoProfile -File Plugins/DreamShader/.skill/dsc.ps1 compile DreamSource/Shader/Transit/Material/M_DiveShard.dss -Force
-pwsh -NoProfile -File Plugins/DreamFX/.skill/dfx.ps1 build DFX/Transit/Niagara/NS_DiveShards.dfs -Force
+pwsh -NoProfile -File Plugins/DreamFX/.skill/dfx.ps1 build DreamSource/FX/Transit/Niagara/NS_DiveShards.dfs -Force
 ```
