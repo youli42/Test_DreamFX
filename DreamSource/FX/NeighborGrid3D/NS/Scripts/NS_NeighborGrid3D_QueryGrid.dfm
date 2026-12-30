@@ -31,7 +31,7 @@ Module(Name="NeighborGrid3D/NS/Scripts/NS_NeighborGrid3D_QueryGrid", Root="Game"
         Vector4 W2URow3 = (0.0, 0.0, 0.0, 0.0);
         float In_ParticleCollisionRadius = 10.0;
         float In_Hit = 0.0;
-        Vector In_PreviousPosition = (0.0, 0.0, 0.0);
+        Position In_PreviousPosition = (0.0, 0.0, 0.0);
         float In_Age = 0.0;
     }
 

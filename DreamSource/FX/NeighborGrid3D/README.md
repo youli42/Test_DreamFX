@@ -136,7 +136,7 @@ DreamFX 生成的系统和脚本只提交文本源。`NS_WhatsNeighborGrid` 还�
   ⚠️ 这条自拷贝只在**发射器引用了 `Particles.Previous.*`** 时才生成 —— 不引用就没有。
 - **正确的修复（2026-10-07）**：不是删掉重建，而是换数据源 —— 调用点绑定引擎维护的
   `Particles.Previous.Position`（`.dfs` 里读它有先例：`NS_WhatsNeighborGrid.dfs` 的
-  `Vector Particles.PreviousPosition = Particles.Previous.Position;`）。
+  `Vector Particles.PreviousPosition = ConvertPositionToVector(InputPosition = Particles.Previous.Position);`）。
   删掉重建会连带丢掉 PBD 的动量反馈 → 密集堆叠互穿（见上一节）。
 - **教训**：自定义属性 `MyPrevPos` 读不到 ≠ 引擎的 `Previous.*` 通道不可用。
   先看生成代码里有没有那条自拷贝，再决定"换数据源"还是"删逻辑"。

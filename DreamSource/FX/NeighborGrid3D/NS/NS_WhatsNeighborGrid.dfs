@@ -123,7 +123,7 @@ System(Name="NeighborGrid3D/NS/NS_WhatsNeighborGrid", Root="Game")
     RadiusCalculationType = Mesh,
     MeshDimensions = (2.0, 2.0, 2.0)
 );
-            Vector Particles.PreviousPosition = Particles.Previous.Position;
+            Vector Particles.PreviousPosition = ConvertPositionToVector(InputPosition = Particles.Previous.Position);
             bool Particles.Unyielding = false;
             disabled Drag@1.0(UseLinearDrag = true, Drag = 0.19954553, UseRotationalDrag = false);
             disabled V2/PointAttractionForce(
@@ -148,7 +148,7 @@ System(Name="NeighborGrid3D/NS/NS_WhatsNeighborGrid", Root="Game")
             );
             Vector4 Particles.DynamicMaterialParameter = MakeFloat4FromVectorAndFloat(
     `Vector(RGB)` = TransformPositionByMatrix(
-        Position = Particles.Position,
+        Position = ConvertPositionToVector(InputPosition = Particles.Position),
         TransformationMatrix = System.WorldToGridUnit
     ),
     `Float(Alpha)` = 1.0
