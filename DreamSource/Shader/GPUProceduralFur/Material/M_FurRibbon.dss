@@ -1,3 +1,5 @@
+// 逐根绘制毛发。顶点阶段还原曲线、施加弯曲并展开条带，像素阶段计算毛色和高光。
+// 从文件末尾的 M_FurRibbon 入口读起，可对照笔记 00 跟踪第 0 根毛。
 #pragma material(Domain = Surface, ShadingModel = Unlit, BlendMode = Masked, DitherOpacityMask = true, OpacityMaskClipValue = 0.5, TwoSided = true, bUsedWithNiagaraMeshParticles = true)
 
 /// @default /Game/GPUProceduralFur/Mesh/T_FoxStrands
@@ -24,74 +26,79 @@ uniform float Transmission = 0.84;
 uniform float3 RootTint = float3(0.166,0.040,0.51);
 uniform float3 TipTint = float3(0.71,0.30,1.33);
 
-// Apply the same deformation to both endpoints of a segment. Roots stay
-// attached. Clumping is limited to the transverse component of the offset.
+// 计算曲线上一个采样点变形后相对簇中心的位置，t 从毛根的 0 增至毛尖的 1。
 /// @custom
 float3 ShapePoint(float3 p, float3 axis, float3 sweep, float3 bend, float3 noise, float t,
                   float len, float gather, float loose, float curl)
 {
+    // 只向簇轴收拢横向偏移，保留沿轴的分量。
     float3 transverse = p-axis*dot(axis,p);
     float3 shape = p-transverse*(gather*t*t*(2.0-t));
     float trim = .48*max(len-12.0,0.0) + .12*len*smoothstep(10.0,17.0,len);
     shape -= axis*(trim*(1.0-.32*loose)*t);
     shape += sweep*(len*t);
-    // Give the last segment a soft hook. Both endpoints use the same seed.
+    // 同一根毛的各点共用噪声种子，随 t 改变卷曲方向，让末段弯钩。
     shape += len*t*curl*(noise + noise.yzx*(.88*(1.0-t)*t) + noise.zxy*(.90*t*t*t));
+    // 弯曲位移随 t 的平方增长。毛根固定，毛尖位移与毛长成正比。
     return shape + bend*(len*t*t);
 }
 
-// xyz and w carry the exact ribbon tangent and dye region to the pixel shader.
+// 从模板 UV 找到曲线采样点，展开朝向相机的条带，并传出着色数据。
 /// @custom
 float3 ExpandPatch(Texture2D atlas, float2 uv, float3 key, float3 bend, float3 view,
                    float width, float3 origin, float freedom, float3 groom, float lockGather, float browSweep,
                    out float4 flow, out float4 tuft)
 {
+    // 把粒子颜色的 R、G 还原成低、高字节，拼回 FurSeed 写入的完整编号。
     int instanceID = int(round(key.x*255)) + int(round(key.y*255))*256;
     int patchID = instanceID % 5469;
+    // 每根条带的左右边占两个连续的 U 值，V 对应从根到尖的五排顶点。
     int id = int(floor(uv.x*0.5));
     int hair = patchID*32 + id;
     int row = int(round(4*saturate(uv.y)));
+    // 曲线区从第 32 行开始，每 1024 根毛占 10 行。第 0 根毛的根部读 (0,32) 和 (0,33)。
     int2 at = int2(hair%1024,32+10*(hair/1024)+2*row);
     float4 high = atlas.Load(int3(at,0));
     float4 low = atlas.Load(int3(at+int2(0,1),0));
     flow = float4(0,0,1,0);
     tuft = float4(0,0,1,0);
+    // 不足 32 根的簇用零标记空槽，让整条带收缩到同一点。
     if (high.a < 0.01) return float3(0,0,0);
     float3 axis = normalize(atlas.Load(int3(patchID%1024,12+patchID/1024,0)).rgb*2.0-1.0);
+    // 毛尖没有下一个点，改取前一点，再用 delta 把切线方向转回根到尖。
     int delta = row==4 ? -1 : 1;
     int2 other = at + int2(0,delta*2);
+    // 图集存头部局部坐标，减去簇中心才得到相对偏移。
     float3 p = (high.rgb*256+low.rgb)*(255.0/400.0)-80.0-origin;
     float3 q = (atlas.Load(int3(other,0)).rgb*256+atlas.Load(int3(other+int2(0,1),0)).rgb)*(255.0/400.0)-80.0-origin;
     float len = low.a*255.0/12.0;
+    // 用完整实例编号生成扰动，让复用同一条曲线的副本也能分开。
     uint seed = uint(instanceID*32+id)*747796405u+2891336453u;
     seed = ((seed >> ((seed >> 28u)+4u)) ^ seed)*277803737u;
     float3 noise = float3(seed&255u,(seed>>8u)&255u,(seed>>16u)&255u)/255.0-0.5;
     float loose = float(seed>>24u)/256.0 < groom.z ? 1.0 : 0.0;
-    // Neighboring patches follow one larger guide in rest space. Replicas
-    // inherit the same parting. Spare alpha is zero in the original atlas.
+    // 相邻簇共用较大的毛束，RGB 编码向毛束收拢的偏移，A 控制强度。
     float4 parent = atlas.Load(int3(patchID%1024,18+patchID/1024,0));
-    // Long white guard hairs should feather the silhouette, not form teeth.
+    // 减弱边缘长毛的聚拢，避免轮廓出现一排尖齿。
     float border = high.a > .3 ? 1.0 : 0.0;
-    // Blend out the radial parting on the bridge, in local rest space.
-    // Keep the baked strand deviations and apply interaction afterwards.
+    // 用静止簇中心定位眉间区域，把向两侧分开的毛流梳向一侧。
     float2 bridge = (origin.xz - float2(0,1)) / float2(19,16);
     float brow = browSweep * (1.0-smoothstep(.04,1.0,dot(bridge,bridge)))
                  * smoothstep(28.0,38.0,origin.y)*(1.0-border)*freedom;
     float3 comb = normalize(float3(-.14+.45*bridge.y,1.0,.22+.22*bridge.y-.38*bridge.x));
-    // Lay the shaft over earlier under pressure. Split the displacement
-    // between the linear and quadratic terms without moving roots or tips.
+    // 按压时将部分弯曲从二次项移到一次项。两者之差 t(1−t) 只改变中段，根尖不动。
     float lift = frac(float(patchID)*.618034);
     float3 lay = bend*((.30+.43*lift)*(1.0-freedom));
     float3 sweep = (.97*comb-axis)*brow + lay;
     bend -= lay;
-    // The tips lie over the neighboring roots instead of pointing into the camera.
+    // 眉间毛尖稍向下垂，减少正对镜头的毛束。
     bend += float3(.05,0,-.13)*brow;
-    // Let longer tips fall across the strand axis without stretching the bib.
+    // 将向下方向投影到垂直于毛流的平面，让长毛侧垂。
     float3 down = float3(0,0,-1) + axis*axis.z;
     bend += down*(.12*smoothstep(6.0,13.0,len));
     float strength = lockGather*parent.a*smoothstep(4.0,10.0,len)*(1.0-loose)*(1.0-.64*border);
     float3 shift = (parent.rgb*255.0-128.0)/80.0;
-    // Retain some grouping at full compression as the outer locks fan out.
+    // 压到底时仍保留部分聚拢，避免整束毛完全散开。
     float3 rest = p+origin;
     float ear = .613*(abs(rest.x)-22.0)+.79*(rest.z-18.0);
     float3 lockOffset = shift*strength*(1.0-.72*brow)*lerp(.32,1.0,freedom);
@@ -100,18 +107,19 @@ float3 ExpandPatch(Texture2D atlas, float2 uv, float3 key, float3 bend, float3 v
     float gather = groom.x*(1.0-loose)*(.92+.16*noise.z)*(1.0-.24*border);
     float curl = groom.y*(1.0+loose) + (instanceID>=5469 ? .030 : 0.0);
     gather *= (1.0-.40*brow)*lerp(.42,1.0,freedom);
+    // 对相邻两点应用同一套变形，用变形后的差向量计算切线。
     float3 a = ShapePoint(p,axis,sweep,bend,noise,row*.25,len,gather,loose,curl);
     float3 b = ShapePoint(q,axis,sweep,bend,noise,(row+delta)*.25,len,gather,loose,curl);
     float3 tangent = (b-a)*delta;
     tangent *= rsqrt(max(dot(tangent,tangent),1e-8));
-    // Feather the bib and ear borders in rest space, so combing can't
-    // move the dye boundary relative to the strand. Keep pink ears distinct.
+    // 在静止坐标中划分胸前和耳缘的染色区，梳毛时色斑跟着毛走。
     float bib = -rest.z + 11.5*smoothstep(19.0,54.0,abs(rest.x));
     float cream = max(smoothstep(12.0,25.0,bib),smoothstep(29.0,45.0,ear));
     float dye = high.a > .75 ? -1.0 : (high.a > .3 ? 1.0 : cream*.86);
     flow = float4(tangent,dye);
-    // Axis length carries compression through the same vertex interpolator.
+    // tuft.xyz 的方向表示静止毛流，长度超出 1 的部分记录按压效果。
     tuft = float4(axis*(1.0+(1.0-freedom)*(.55+.45*lift)),noise.x+.5);
+    // 叉积给出条带宽度方向，左右顶点沿它反向偏移。
     float3 across = cross(tangent,view);
     across *= rsqrt(max(dot(across,across),0.00001));
     float side = (uv.x-id*2)*2-1;
@@ -120,6 +128,7 @@ float3 ExpandPatch(Texture2D atlas, float2 uv, float3 key, float3 bend, float3 v
     return a + across*side*width*taper;
 }
 
+// 计算染色、双峰高光、根部遮蔽与毛尖透光，毛流模式直接显示切线。
 /// @custom
 float3 ShadeFur(float4 flow, float4 tuft, float t, float dye, float3 v, float3 root,
                 float3 tip, float ao, float transmission)
@@ -129,6 +138,7 @@ float3 ShadeFur(float4 flow, float4 tuft, float t, float dye, float3 v, float3 r
     float compression = saturate(dot(n,tuft.xyz)-1.0);
     float variation = tuft.w;
     int palette = int(round(dye*4));
+    // 把切线分量从 [−1,1] 映射到 RGB，便于观察梳理方向。
     if (palette == 4) return 0.5 + 0.5*tangent;
     float3 l = normalize(float3(0.44,0.68,0.82));
     float3 h = normalize(v+l);
@@ -139,23 +149,24 @@ float3 ShadeFur(float4 flow, float4 tuft, float t, float dye, float3 v, float3 r
     if (palette == 3) { root = float3(.016,.12,.44); tip = float3(.41,1.02,1.7); }
     float3 low = flow.w < 0.0 ? float3(.69,.15,.32) : lerp(root,float3(.85,.72,.93),flow.w);
     float3 high = flow.w < 0.0 ? float3(1.48,.63,.85) : lerp(tip,float3(1.58,1.43,1.64),flow.w);
-    // End-on tufts expose the dark roots between foreshortened ribbons.
-    // Approximate scattered tip light there, preserving the tangent view.
+    // 顺着毛束看时条带投影变短，补入毛尖的散射色以减轻暗根外露。
     float endOn = smoothstep(.78,.98,dot(n,v))*(1.0-compression);
     float3 color = lerp(low,high,t*(.30+.70*t)*(.79+.18*variation)+.18*endOn*(1.0-t));
     float diffuse = saturate(0.56+0.44*dot(n,l));
+    // 切线与半程向量垂直时高光最强。两个偏转方向和指数分别形成窄亮带与宽亮带。
     float3 gloss = 0.10*pow(saturate(1-r*r),38.0) + high*0.15*pow(saturate(1-trt*trt),10.0);
     float rim = pow(1.0-saturate(dot(n,v)),2.4)*t*t;
     float scatter = saturate(dot(-v,l)*.5+.5);
-    // Approximate self-shadow from root depth and alignment inside the tuft.
+    // 越靠近毛根、越顺着簇轴，周围毛发造成的遮蔽越强。
     float occlusion = ao*(1.0-t)*saturate(dot(tangent,n));
-    // Bent shafts overlap near the root. Leave individual exposed tips lit.
+    // 按压使毛根附近的条带重叠，额外压暗这里并保留毛尖亮度。
     float overlap = compression*(1.0-smoothstep(.45,1.0,t));
     float3 fill = lerp(low,high,.38)*.16;
     float3 lit = (color*(.52+.85*diffuse)+fill+gloss*t*diffuse)*(.80+.20*t);
     return lit*(1.0-.48*occlusion)*(1.0-.55*overlap) + rim*high*transmission*(.28+.50*scatter);
 }
 
+// 读取 Niagara 的毛簇参数，将顶点位移、着色结果和毛尖覆盖率交给材质。
 export void M_FurRibbon(inout material m)
 {
     float2 uv = UE.TextureCoordinate();
@@ -168,8 +179,10 @@ export void M_FurRibbon(inout material m)
     float4 flow, tuft;
     float3 offset = ExpandPatch(FoxCurves, uv, key, bend, view, HalfWidthCm * UE.DynamicParameter().A,
                                 origin, freedom, float3(Clump,Frizz,Flyaway), LockGather, BrowSweep, flow, tuft);
+    // WPO 需要位移量，用目标世界位置减去模板顶点原本的世界位置。
     m.WorldPositionOffset = center - UE.WorldPosition().XYZ + UE.Transform(Input = offset, TransformSourceType = Local, TransformType = World);
     m.EmissiveColor = ShadeFur(UE.VertexInterpolator(Input = flow), UE.VertexInterpolator(Input = tuft),
                                uv.y, key.z, view, RootTint, TipTint, ClusterAO, Transmission);
+    // 靠近毛尖时降低抖动遮罩的覆盖率，柔化条带末端。
     m.OpacityMask = 1.0 - TipSoftness*smoothstep(.48,1.0,uv.y);
 }

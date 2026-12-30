@@ -1,5 +1,8 @@
+// 绒狐按簇模拟、逐根渲染。Undercoat 绘制头模，Guides 驱动毛簇。
+// 对照笔记 01，沿出生、每帧更新、绘制三个阶段阅读 Guides。
 System(Name="GPUProceduralFur/Niagara/NS_GPUProceduralFur", Root="Game")
 {
+    // 包围盒要覆盖毛尖的摆动范围，避免毛根离开视野时整簇提前被裁掉。
     Settings = { FixedBounds = box(-100,-100,-100,100,100,100); }
     Properties = {
         DI<Texture> FoxAtlas = "{\"Texture\":\"/Game/GPUProceduralFur/Mesh/T_FoxStrands.T_FoxStrands\"}";
@@ -15,6 +18,7 @@ System(Name="GPUProceduralFur/Niagara/NS_GPUProceduralFur", Root="Game")
         float Radius = 28.0 [ Group="Brush" ];
         float Pressure = 0.0 [ Group="Brush", Desc="0 松开，1 压下" ];
     }
+    // 一个长期存在的 CPU 粒子承载整个头模，两个材质槽分别绘制眼睛和底毛。
     Emitter Undercoat
     {
         Settings = { SimTarget = CPU; LocalSpace = true; }
@@ -27,6 +31,7 @@ System(Name="GPUProceduralFur/Niagara/NS_GPUProceduralFur", Root="Game")
             Vector Particles.Scale = (1.0,1.0,1.0);
         }
         ParticleUpdate = {
+            // 头模用 RGB 传表情、A 传配色，和 Guides 的通道约定不同。
             Vector4 Particles.DynamicMaterialParameter = hlsl { float4(User.Expression, User.Palette) };
         }
         MeshRenderer Core
@@ -36,6 +41,7 @@ System(Name="GPUProceduralFur/Niagara/NS_GPUProceduralFur", Root="Game")
             OverrideMaterials = ["/Game/GPUProceduralFur/Material/M_FoxEyes", "/Game/GPUProceduralFur/Material/M_FurUndercoat"];
         }
     }
+    // 在头部局部空间模拟，狐狸转头时所有毛根随组件一起转动。
     Emitter Guides
     {
         Settings = {
@@ -46,17 +52,21 @@ System(Name="GPUProceduralFur/Niagara/NS_GPUProceduralFur", Root="Game")
         }
         EmitterUpdate = {
             EmitterState(LifeCycleMode = Self, LoopBehavior = Once, LoopDurationMode = Infinite);
+            // 只在启动时生成一次，调整密度后要重置系统才能重新分配毛簇。
             SpawnBurst_Instantaneous(SpawnCount = User.GuideCount);
         }
         ParticleSpawn = {
+            // 出生时从图集读取簇中心和静止毛流，后续更新复用这两个量。
             /Game/GPUProceduralFur/Niagara/NM/FurSeed(Count = User.GuideCount, Groom = User.FoxAtlas);
         }
         ParticleUpdate = {
+            // 每帧更新整簇共用的弯曲状态，毛根位置保持不变。
             /Game/GPUProceduralFur/Niagara/NM/FurBend(
                 Wind = User.Wind, BrushCenter = User.BrushCenter, Stroke = User.Stroke,
                 BrushNormal = User.BrushNormal, Inertia = User.Inertia, Gust = User.Gust,
                 Palette = User.Palette, Radius = User.Radius, Pressure = User.Pressure);
         }
+        // 每个粒子实例化一份条带模板，材质再按每根毛的曲线展开顶点。
         MeshRenderer Tufts
         {
             Meshes = ["/Game/GPUProceduralFur/Mesh/SM_FurPatch"];

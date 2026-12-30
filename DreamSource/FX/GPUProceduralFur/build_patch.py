@@ -1,3 +1,4 @@
+# 生成共享网格 SM_FurPatch。每簇 32 根条带，每根四段，真实形状由 ExpandPatch 在绘制时重建。
 """Build the shared 32-strand mesh in an Unreal Python commandlet."""
 from pathlib import Path
 import unreal
@@ -11,9 +12,10 @@ with path.open("w", encoding="ascii") as obj:
         for row in range(5):
             for side in range(2):
                 obj.write(f"v {2*strand+side} {row} 0\n")
-                # Leave gaps so interpolating across a strand never changes its ID.
+                # 第 i 根的两边取 U=2i 和 2i+1，材质用 floor(U/2) 就能在整条带上读到相同编号。
                 obj.write(f"vt {2*strand+side} {1-row/4}\n")
             if row:
+                # 每根有五排左右顶点。将相邻两排连成两个三角形，OBJ 索引从 1 开始。
                 a = 10*strand + 2*row - 1
                 for tri in ((a,a+1,a+2),(a+2,a+1,a+3)):
                     obj.write("f " + " ".join(f"{i}/{i}" for i in tri) + "\n")

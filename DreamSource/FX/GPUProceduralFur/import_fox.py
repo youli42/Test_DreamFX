@@ -1,3 +1,4 @@
+# 导入头模与毛发图集，校验材质槽和尺寸，并让纹理保留烘焙时的字节值。
 """Keep the head and both eyes in one static mesh with two material slots."""
 from pathlib import Path
 import sys
@@ -9,6 +10,7 @@ tools = ue.AssetToolsHelpers.get_asset_tools()
 missing_only = "--missing-only" in sys.argv
 
 
+# 检查源文件已从 LFS 取回并导入 UE，在仅补缺模式下跳过已有资产。
 def import_asset(filename, options=None):
     if missing_only and ue.EditorAssetLibrary.does_asset_exist(f"{folder}/{Path(filename).stem}"):
         return None
@@ -41,6 +43,7 @@ ui.import_textures = False
 ui.import_as_skeletal = False
 data = ui.static_mesh_import_data
 data.set_editor_property("combine_meshes", True)
+# 这里的缩放要与 bake_fox.py 的坐标换算一致，否则毛根会偏离头模。
 data.set_editor_property("import_uniform_scale", 0.5)
 data.set_editor_property("auto_generate_collision", False)
 data.set_editor_property("generate_lightmap_u_vs", False)
@@ -55,6 +58,7 @@ if mesh:
     ue.EditorAssetLibrary.save_loaded_asset(mesh)
 atlas = import_asset("T_FoxStrands.tga")
 if atlas:
+    # 图集存的是坐标字节。关闭颜色转换和多级纹理，防止相邻行的高低字节混合。
     atlas.set_editor_property("compression_settings", ue.TextureCompressionSettings.TC_VECTOR_DISPLACEMENTMAP)
     atlas.set_editor_property("srgb", False)
     atlas.set_editor_property("never_stream", True)

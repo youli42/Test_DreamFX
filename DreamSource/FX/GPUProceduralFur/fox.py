@@ -1,3 +1,4 @@
+# 生成绒狐源模型。先构造头部表面，再撒毛根、梳理毛流，最后保存可供 bake_fox.py 读取的曲线。
 """Blender 5.2, run in background with --factory-startup. Rebuilds only the fox source assets."""
 from pathlib import Path
 import bpy
@@ -13,6 +14,7 @@ scene = bpy.context.scene
 rng = np.random.default_rng(1207)
 
 
+# 创建场景集合，按用途组织模型和预览对象。
 def group(name):
     c = bpy.data.collections.new(name)
     scene.collection.children.link(c)
@@ -25,22 +27,25 @@ studio = group("03 | Studio")
 clip = lambda x: np.clip(x, 0, 1)
 
 
+# 将区间内的值平滑映射到 0～1，交换端点即可反转遮罩。
 def smooth(a, b, x):
     k = clip((x-a)/(b-a))
     return k*k*(3-2*k)
 
 
+# 在半径 r 内平滑合并两个距离场，避免脸颊等交界处出现硬缝。
 def union(a, b, r):
     return np.minimum(a,b) - (r-np.minimum(r,abs(a-b)))**2/(4*r)
 
 
+# 用椭球隐式函数和梯度估算到表面的有符号距离。
 def egg(x,y,z,a,b,c):
     q = np.sqrt((x/a)**2+(y/b)**2+(z/c)**2)
     grad = np.sqrt((x/a**2)**2+(y/b**2)**2+(z/c**2)**2)
     return (q-1)*np.where(q < 0.01, np.minimum(a,c), q/np.maximum(grad,1e-7))
 
 
-# Blender Z up, muzzle towards -Y. Ear frame tilted outwards and cupped on the front.
+# 在向外倾斜的耳朵坐标系中挖出耳窝，返回距离场和分区所需的局部量。
 def ear(x,y,z):
     dx, dz = abs(x)-.44, z-.36
     u = .79*dx-.613*dz
@@ -53,6 +58,7 @@ def ear(x,y,z):
     return -union(-shell,cavity,.075), u,h,v,w
 
 
+# 把头骨、脸颊、下巴、眉部和双耳合并成完整的头部距离场。
 def field(x,y,z):
     cranium = egg(x,y,z+.05,.96,.78,.64)
     cheeks = egg(abs(x)-.56,y+.08,z+.22,.59,.56,.43)
@@ -62,11 +68,12 @@ def field(x,y,z):
     return union(head,ear(x,y,z)[0],.16)
 
 
+# 批量归一化向量，保留方向并消除长度差异。
 def unit(a):
     return a/np.maximum(1e-8,np.linalg.norm(a,axis=-1,keepdims=True))
 
 
-# Surface nets: average the edge intersections in each occupied voxel.
+# 用 Surface Nets 提取头模，在跨过零等值面的体素中取边交点的均值作为顶点。
 def sculpt():
     spacing = .032
     origin = np.array([-41,-30,-26])*spacing
@@ -100,6 +107,7 @@ def sculpt():
     return vertices,faces
 
 
+# 计算奶白区、粉耳区和眼周的权重，用于控制毛色和毛长。
 def masks(p):
     x,y,z = p.T
     _,u,h,v,w = ear(x,y,z)
@@ -113,12 +121,14 @@ def masks(p):
     return cream,blush,eyes
 
 
+# 将数据创建为场景对象并挂到指定集合。
 def make_obj(name,data,collection):
     obj = bpy.data.objects.new(name,data)
     collection.objects.link(obj)
     return obj
 
 
+# 创建 Blender 预览材质并返回材质和主着色节点。
 def material(name,color):
     m = bpy.data.materials.new(name)
     if not m.use_nodes: m.use_nodes = True
@@ -129,6 +139,7 @@ def material(name,color):
     return m,bs
 
 
+# 仅选中目标对象，让后续 Blender 操作作用于它。
 def focus(obj):
     bpy.ops.object.select_all(action="DESELECT")
     obj.select_set(True)
@@ -193,7 +204,7 @@ for obj in body.objects:
 bpy.ops.export_scene.fbx(filepath=str(out/"SM_FoxHead.fbx"),use_selection=True,object_types={"MESH"},
     axis_forward="-Y",axis_up="Z",bake_anim=False,mesh_smooth_type="FACE",use_mesh_modifiers=False)
 
-# Area-weighted roots and the matching interpolated UV, so Blender can reproject the groom.
+# 按三角形面积分配毛根，再在面内均匀取点，避免细分密集处长出更多毛。
 mesh.calc_loop_triangles()
 tris = np.asarray([t.vertices[:] for t in mesh.loop_triangles])
 loops = np.asarray([t.loops[:] for t in mesh.loop_triangles])
@@ -204,6 +215,7 @@ area = np.linalg.norm(np.cross(b-a,c-a),axis=1)
 N = 175000
 pick = rng.choice(len(area),N,p=area/area.sum())
 bary = rng.dirichlet(np.ones(3),N)
+# 用同一组重心坐标插值位置、法线和 UV，让三者对应同一个毛根。
 def interp(values):
     return np.einsum("ij,ijk->ik",bary,values)
 p = interp(verts[tris[pick]])
@@ -216,6 +228,7 @@ ear_weight = smooth(-.055,.20,h)[:,None]
 sweep = np.stack([1.18*x,.65*(y+.94),z-.19-.30*white],1)
 sweep = sweep*(1-ear_weight)+ear_weight*np.stack([np.sign(x)*(.60+.4*u),.05*x,.83-.45*u],1)
 comb = sweep/np.maximum(.65,np.linalg.norm(sweep,axis=1,keepdims=True))
+# 去掉沿法线的分量，让梳理方向贴着头部表面。
 comb -= n*np.sum(comb*n,axis=1)[:,None]
 # Smooth coherent curl plus a small number of long, less constrained guard hairs.
 noise = np.stack([np.cos(20*z+8*y),np.sin(18*x+13*z),np.sin(22*y+6*x)],1)
@@ -228,6 +241,7 @@ tuft -= n*np.sum(n*tuft,axis=1)[:,None]
 tangent = unit(n+comb*.84+noise*.19+tuft*.095+jitter)
 lengths = .219*(1+.16*white-.58*rose-.66*clear)*(.80+.33*rng.random(N)+.24*guards)
 lengths *= 1-.22*smooth(.48,.9,h)
+# 每根毛采五个点，对应条带的四段。根部步长为零，越往毛尖卷曲和下垂越明显。
 steps = np.linspace(0,1,5)[None,:,None]
 wave = unit(.8*noise+comb)*.095
 guides = p[:,None,:]+lengths[:,None,None]*steps*(
@@ -267,10 +281,12 @@ for idx,(name,base,mid,tip) in enumerate([
     tree.links.new(ramp.outputs["Color"],b.inputs["Base Color"])
     hair.materials.append(m)
 
+# 让对象的局部负 Z 轴朝向目标。
 def aim(obj,target):
     obj.rotation_euler=(Vector(target)-obj.location).to_track_quat("-Z","Y").to_euler()
 
 
+# 创建对准头部的正交预览相机。
 def camera(name,pos):
     cam = make_obj(name,bpy.data.cameras.new(name),studio)
     cam.location=pos

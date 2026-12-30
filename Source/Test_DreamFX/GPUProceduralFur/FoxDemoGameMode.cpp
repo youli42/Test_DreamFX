@@ -1,3 +1,4 @@
+// 把演示关卡的输入转换为绒狐动画。沿 PlayerTick、HandleDrag、Animate 可追踪一次抚摸。
 #include "FoxDemoGameMode.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
@@ -16,17 +17,20 @@
 #include "Misc/CommandLine.h"
 #include "NiagaraComponent.h"
 
+// 让演示控制器直接管理镜头和交互，省去默认角色。
 AFoxDemoGameMode::AFoxDemoGameMode()
 {
     DefaultPawnClass = nullptr;
     PlayerControllerClass = AFoxDemoController::StaticClass();
 }
 
+// 关闭自动切换相机，保留演示关卡指定的视角。
 AFoxDemoController::AFoxDemoController()
 {
     bAutoManageActiveCameraTarget = false;
 }
 
+// 按标签找到相机、绒狐和拾取网格，初始化毛发与交互面板。
 void AFoxDemoController::BeginPlay()
 {
     Super::BeginPlay();
@@ -53,6 +57,7 @@ void AFoxDemoController::BeginPlay()
     UE_LOG(LogTemp, Display, TEXT("FoxDemo ready: %s"), *GetWorld()->GetMapName());
 }
 
+// 切换工具时结束当前拖动并清空按压力度。
 void AFoxDemoController::SetTool(ETool Next)
 {
     Tool = Next;
@@ -72,11 +77,13 @@ namespace
         TEXT("Light"), TEXT("Normal"), TEXT("Ultra") };
 }
 
+// 同步配色，需重建时按密度档重新生成毛簇。
 void AFoxDemoController::ApplyCoat(bool Rebuild)
 {
     Fox->SetVariableFloat(TEXT("User.Palette"), float(int32(Coat)-int32(EAction::Violet)));
     if (Rebuild)
     {
+        // GuideCount 只在启动时决定生成数量，单独换色则可以保留当前弯曲状态。
         Fox->SetVariableInt(TEXT("User.GuideCount"), Quality == EAction::Light ? 5469 :
             Quality == EAction::Ultra ? 16384 : 8192);
         Fox->ReinitializeSystem();
@@ -85,6 +92,7 @@ void AFoxDemoController::ApplyCoat(bool Rebuild)
     RefreshPanel();
 }
 
+// 创建演示面板并取得交互控件。
 void AFoxDemoController::CreatePanel()
 {
     static_assert(UE_ARRAY_COUNT(FoxKeys) == int32(EAction::None));
@@ -122,6 +130,7 @@ void AFoxDemoController::CreatePanel()
     RefreshPanel();
 }
 
+// 根据触摸和划风状态更新光标与拖尾。
 void AFoxDemoController::UpdatePointer(float Dt, bool Swiping)
 {
     if (!Ring || !Dot || !Panel) return;
@@ -158,6 +167,7 @@ void AFoxDemoController::UpdatePointer(float Dt, bool Swiping)
     }
 }
 
+// 让面板显示与当前工具、视角和外观选项一致。
 void AFoxDemoController::RefreshPanel()
 {
     if (!Panel) return;
@@ -185,6 +195,7 @@ void AFoxDemoController::RefreshPanel()
     }
 }
 
+// 按动作编号执行镜头、工具、风力或外观操作。
 void AFoxDemoController::RunAction(EAction Action)
 {
     if (bCapture) UE_LOG(LogTemp, Display, TEXT("FoxDemo UI %s"), *FoxKeys[int32(Action)].ToString());
@@ -234,6 +245,7 @@ void AFoxDemoController::RunAction(EAction Action)
     }
 }
 
+// 在自动回放中模拟点击指定动作对应的按钮。
 void AFoxDemoController::ReplayClick(EAction Action)
 {
     UDreamWidget* Key = Panel ? Panel->GetWidgetFromName(FoxKeys[int32(Action)]) : nullptr;
@@ -256,6 +268,7 @@ void AFoxDemoController::ReplayClick(EAction Action)
         User->QueuePointerButton(0, FVector(Pixel,0), Down, EDreamUIMouseButtonType::Left, false);
 }
 
+// 设置镜头过渡的起点和目标构图。
 void AFoxDemoController::SetShot(int32 Shot)
 {
     Drag = EDrag::None;
@@ -271,6 +284,7 @@ void AFoxDemoController::SetShot(int32 Shot)
     BlendTime = 0;
 }
 
+// 根据镜头过渡、缩放和画面宽高比更新相机。
 void AFoxDemoController::UpdateView(float Dt, float Aspect)
 {
     if (BlendTime < 1)
@@ -295,6 +309,7 @@ void AFoxDemoController::UpdateView(float Dt, float Aspect)
     DemoCamera->SetActorLocationAndRotation(Origin + SafeEye, (View.Focus - SafeEye).Rotation());
 }
 
+// 按给定方向和强度更新阵风。
 void AFoxDemoController::Blow(const FVector& Direction, float Strength)
 {
     WindDir = Direction.GetSafeNormal();
@@ -303,6 +318,7 @@ void AFoxDemoController::Blow(const FVector& Direction, float Strength)
     EyeTime = .85f;
 }
 
+// 根据按下时的命中情况选择拖动动作，把抚摸转换成毛簇可用的局部参数。
 void AFoxDemoController::HandleDrag(FVector2D Cursor, bool Left, bool Right, bool Pressed,
     bool Shift, float Dt, float Height)
 {
@@ -351,10 +367,10 @@ void AFoxDemoController::HandleDrag(FVector2D Cursor, bool Left, bool Right, boo
     else if (Drag == EDrag::Pet && Contact)
     {
         const FTransform& Local = Fox->GetComponentTransform();
+        // 命中点要扣除头部平移，法线只需逆旋转，两者都要和 Guides 的局部空间一致。
         const FVector Touch = Local.InverseTransformPosition(Hit.ImpactPoint);
         const FVector Normal = Local.InverseTransformVectorNoScale(Hit.ImpactNormal);
-        // Reject jumps between surfaces (e.g. cheek to ear). Floating motion
-        // under a stationary pointer should press the coat without combing it.
+        // 从脸颊跳到耳朵时丢弃突变位移。光标静止时只按压，避免头部悬浮被误判为梳毛。
         const FVector Travel = Touch - PreviousTouch;
         const bool Continuous = bTouching && Travel.SizeSquared() < 28.*28.;
         const FVector Velocity = !Continuous || Pixels < .10f ? FVector::ZeroVector :
@@ -374,8 +390,7 @@ void AFoxDemoController::HandleDrag(FVector2D Cursor, bool Left, bool Right, boo
         PreviousTouch = Touch;
     }
     const bool Touching = Drag == EDrag::Pet && Contact;
-    // Keep the last local footprint after release, without extending the
-    // pointer, body force or expression. Even a tap gets a full spring attack.
+    // 松手后保留最后的接触区域，先补足最短按压时间再衰减，让轻点也能压动毛簇。
     const float PreviousPressure = BrushPressure;
     if (Touching)
     {
@@ -397,13 +412,14 @@ void AFoxDemoController::HandleDrag(FVector2D Cursor, bool Left, bool Right, boo
     Animate(Dt, Push);
 }
 
+// 推进头部回弹并同步拾取网格，再把表情、惯性和风力传给 Niagara。
 void AFoxDemoController::Animate(float Dt, FVector Push)
 {
     const bool UpdateWind = bSyncParameters || Gust > 0.f;
     Gust *= FMath::Exp(-1.55f*Dt);
     if (Gust < .0001f) Gust = 0.f;
     Push += WindDir*(4.5f*Gust);
-    // Integrate the spring in small steps, including during low frame rates.
+    // 把头部弹簧拆成不超过 1/120 秒的小步积分，降低低帧率时的数值误差。
     const float Duration = FMath::Min(.1f, Dt);
     const int32 Steps = FMath::Max(1, FMath::CeilToInt(Duration*120.f));
     const float Step = Duration/Steps;
@@ -428,6 +444,7 @@ void AFoxDemoController::Animate(float Dt, FVector Push)
         if (Expression.Equals(Goal, .0001)) Expression = Goal;
         Fox->SetVariableVec3(TEXT("User.Expression"), Expression);
     }
+    // 把头部速度反向缩放到局部空间，让毛尖相对头部运动略有滞后。
     FVector Inertia = Local.InverseTransformVectorNoScale(Speed)*-.008;
     if (Inertia.IsNearlyZero(.0001)) Inertia = FVector::ZeroVector;
     if (bSyncParameters || Inertia != LastInertia)
@@ -443,6 +460,7 @@ void AFoxDemoController::Animate(float Dt, FVector Push)
     bSyncParameters = false;
 }
 
+// 每帧处理实时输入或自动回放，驱动镜头和绒狐交互。
 void AFoxDemoController::PlayerTick(float DeltaSeconds)
 {
     Super::PlayerTick(DeltaSeconds);

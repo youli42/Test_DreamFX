@@ -1,3 +1,4 @@
+// 声明绒狐演示的游戏模式和控制器，保存镜头、触摸、风力与身体回弹的跨帧状态。
 #pragma once
 
 #include "CoreMinimal.h"
@@ -55,6 +56,7 @@ private:
     void RunAction(EAction Action);
     void ReplayClick(EAction Action);
 
+    // Tool 是用户选择的工具，Drag 是本次按下后实际执行的动作。
     enum class ETool { Touch, Orbit, Wind };
     enum class EDrag { None, Pet, Rotate, Pan, Swipe };
     struct FView
@@ -69,6 +71,7 @@ private:
     FVector2D LastCursor = FVector2D::ZeroVector;
     FVector Origin = FVector::ZeroVector, PreviousTouch = FVector::ZeroVector;
     FVector SmoothedStroke = FVector::ZeroVector;
+    // 这里模拟头部整体的平移和倾斜，单个毛簇的弯曲由 GPU 上的 FurBend 保存。
     FVector Offset = FVector::ZeroVector, Speed = FVector::ZeroVector;
     FVector Tilt = FVector::ZeroVector, TiltRate = FVector::ZeroVector;
     FVector WindDir = FVector::ForwardVector, Expression = FVector::ZeroVector;

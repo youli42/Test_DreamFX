@@ -1,9 +1,11 @@
+// 用不透明头模填补条带之间的空隙，依据顶点色分区并跟随毛发配色。
 #pragma material(Domain = Surface, ShadingModel = Unlit, BlendMode = Opaque, bUsedWithNiagaraMeshParticles = true)
 
+// 根据顶点色识别可换色区域，混合烘焙底色与当前配色。
 /// @custom
 float3 CoatTint(float3 vertex, float palette)
 {
-    // Only recolor the violet region. Vanilla and rose keep their baked tones.
+    // 紫色区的蓝通道明显高于红通道，利用这个差值保留奶白和粉色区域。
     float mask = saturate((vertex.b-vertex.r)*4.24);
     float3 dye = float3(.113,.014,.41);
     if (palette == 1) dye = float3(.38,.046,.013);
@@ -12,6 +14,7 @@ float3 CoatTint(float3 vertex, float palette)
     return lerp(vertex*.73,dye*.67,mask);
 }
 
+// 读取 Undercoat 粒子动态参数的 A 通道作为配色编号，输出底毛颜色。
 export void M_FurUndercoat(inout material m)
 {
     m.EmissiveColor = CoatTint(UE.VertexColor().rgb, UE.DynamicParameter().A);
