@@ -286,6 +286,8 @@ System(Name="NeighborGrid3D/NS/NS_WhatsNeighborGrid", Root="Game")
             SimTarget = GPU;
             LocalSpace = true;
             CalculateBoundsMode = Fixed;
+            // 粒子与连线端点跟随 PBD，沿用其局部空间包围盒。
+            FixedBounds = box(-500.0, -500.0, -500.0, 500.0, 500.0, 500.0);
             RequiresPersistentIDs = true;
             QualityLevelMask = 31;
         }

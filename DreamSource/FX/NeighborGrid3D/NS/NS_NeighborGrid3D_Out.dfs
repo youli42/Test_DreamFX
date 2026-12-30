@@ -257,6 +257,8 @@ System(Name="NeighborGrid3D/NS/NS_NeighborGrid3D_Out", Root="Game")
         Settings = {
             SimTarget = GPU;
             CalculateBoundsMode = Fixed;
+            // 调试单元覆盖 4000 cm 立方网格。
+            FixedBounds = box(-2000.0, -2000.0, -2000.0, 2000.0, 2000.0, 2000.0);
             QualityLevelMask = 31;
             Enabled = true;
         }

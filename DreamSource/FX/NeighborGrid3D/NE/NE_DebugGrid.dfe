@@ -15,6 +15,8 @@ Emitter(Name="NeighborGrid3D/NE/NE_DebugGrid", Root="Game")
     Settings = {
         SimTarget = GPU;
         CalculateBoundsMode = Fixed;
+        // 默认按基础版 4000 cm 立方网格取半尺寸。宿主使用其他网格时，在 from 块中覆盖。
+        FixedBounds = box(-2000.0, -2000.0, -2000.0, 2000.0, 2000.0, 2000.0);
         QualityLevelMask = 31;
     }
 

@@ -58,6 +58,8 @@ System(Name="NeighborGrid3D/NS/FX_Syst_NeighborGrid3D", Root="Game")
         Settings = {
             SimTarget = GPU;
             CalculateBoundsMode = Fixed;
+            // 1000 cm 网格的半尺寸加一粒子碰撞半径（36 cm），给边缘分离留余量。
+            FixedBounds = box(-536.0, -536.0, -536.0, 536.0, 536.0, 536.0);
             QualityLevelMask = 31;
         }
 
@@ -161,6 +163,8 @@ System(Name="NeighborGrid3D/NS/FX_Syst_NeighborGrid3D", Root="Game")
         Settings = {
             SimTarget = GPU;
             CalculateBoundsMode = Fixed;
+            // 调试单元覆盖 1000 cm 立方网格。
+            FixedBounds = box(-500.0, -500.0, -500.0, 500.0, 500.0, 500.0);
             QualityLevelMask = 31;
         }
 
