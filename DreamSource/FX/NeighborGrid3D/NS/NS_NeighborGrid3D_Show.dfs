@@ -237,7 +237,7 @@ System(Name="NeighborGrid3D/NS/NS_NeighborGrid3D_Show", Root="Game")
             );
         }
 
-        Stage QueryGrid(DataInterface = "Emitter.MyAttributeReader", NumIterations = 3) = {
+        Stage QueryGrid(DataInterface = "Emitter.MyAttributeReader", Iteration = Particles, NumIterations = 3) = {
             /Game/NeighborGrid3D/NS/Scripts/NS_NeighborGrid3D_QueryGrid(
                 NeighborGrid3D = System.MyNeighborGrid3D,
                 AttributeReader = Emitter.MyAttributeReader,
