@@ -57,6 +57,9 @@ System(Name="NeighborGrid3D/NS/NS_NeighborGrid3D_Out", Root="Game")
     {
         Settings = {
             SimTarget = GPU;
+            // Grid 只发射一轮，800/s × 500 s = 400000；额外预留 1600 个粒子覆盖帧边界。
+            AllocationMode = Fixed;
+            PreAllocationCount = 401600;
             CalculateBoundsMode = Fixed;
             FixedBounds = box(-1000.0, -1000.0, -1000.0, 1000.0, 1000.0, 1000.0);
             QualityLevelMask = 31;
