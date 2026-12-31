@@ -2,6 +2,20 @@
 
 [绒狐 · 柔丝参考](https://tateach.com/detail.html?id=groom-fur&from=all)。UE 5.8 中打开 `/Game/GPUProceduralFur/Maps/L_GPUProceduralFurDemo`，点击播放即可体验。单独使用绒狐时，将 `/Game/GPUProceduralFur/Niagara/NS_GPUProceduralFur` 拖入其他关卡。角色面朝局部 +Y，头部底模宽约 115 cm。建议单位缩放。系统包含头部、眨眼的双眼、动态毛发。演示地图包含月池浮台、夜景、固定曝光、交互碰撞网格和环绕相机。地图单独使用 FoxDemoGameMode，控制器负责悬浮、拾取和镜头控制，无需执行 Python 脚本。
 
+## 一键打包 Windows 版
+
+保存修改后双击本目录的 [PackageFurDemo.cmd](PackageFurDemo.cmd)。需要 PowerShell 7、UE 5.8、Win64 C++ 编译工具、递归子模块和 Git LFS 原文件。首次编译插件耗时较长，后续会复用编译缓存。若 UE 安装在其他位置，可设置 `UE_ENGINE_ROOT`，或在项目根目录运行：
+
+```powershell
+pwsh -NoProfile -File DreamSource/FX/GPUProceduralFur/PackageFurDemo.ps1 -Engine "D:/Epic Games/UE_5.8"
+```
+
+脚本在 `Saved/FurPackage/Project` 中同步源码、原始网格和纹理以及已保存的地图，调用本目录的 `build.ps1` 重建材质、Niagara 和面板，再用磁盘缓存打包 Win64 Shipping。原工程默认地图保持不变。临时副本下的输入目录会被镜像同步，请在原工程中修改源文件。如果增加了示例目录之外的项目资源依赖，请同步更新脚本的复制范围。
+
+打包时五份材质共用一次 UE 启动。副本内的 `build.ps1 -IsolatedShaders` 先核对源文件范围，再调用 `DreamShader check -All -Shaders -Platform=SM6 -Force` 生成并验证材质。新增材质时也要更新 `build.ps1` 的材质列表。直接在完整工程运行 `build.ps1` 时保留单文件模式，以免重建其他示例。
+
+成功后打开 `Saved/FurPackage/Output/<日期-时间>/`，本机运行 `FurDemo/FurDemo.exe`，分享用 `FurDemo-Win64.zip`。解压时保留完整目录。每次打包保留独立输出，失败可查看 `Saved/FurPackage/package-<日期-时间>.log`。
+
 ## 重建和预览
 
 只使用 Niagara 系统时，按[工程首次构建说明](../../../README.md#首次构建)执行全量强制构建即可。它会自动生成缺失的 `SM_FurPatch`，从 Git LFS 原文件导入缺失的 `SM_FoxHead` 和 `T_FoxStrands`，并补齐系统引用的三份材质。单独编译 `.dfs` 前需先备好这些依赖。
