@@ -26,6 +26,9 @@
 # 别忘了也要对其进行追踪。
 !/Content/**/*.uasset
 !/Content/**/*.umap
+# DreamGUI Quick 仅在测试期间从插件模板复制旧版兼容性样本。
+/Content/DreamGUIFixtures/
+!/Tools/Invoke-DreamGUIQuick.ps1
 
 # 允许 /RawContent 目录下的所有文件。
 # /RawContent 目录下的所有文件都将由 git lfs 管理。
