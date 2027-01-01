@@ -4,7 +4,16 @@
 
 ## 一键打包 Windows 版
 
-保存修改后双击本目录的 [PackageFurDemo.cmd](PackageFurDemo.cmd)。需要 PowerShell 7、UE 5.8、Win64 C++ 编译工具、递归子模块和 Git LFS 原文件。首次编译插件耗时较长，后续会复用编译缓存。若 UE 安装在其他位置，可设置 `UE_ENGINE_ROOT`，或在项目根目录运行：
+保存修改后，按目标机器选择双击入口。
+
+| 版本 | 双击入口 | 适用范围 |
+| --- | --- | --- |
+| 完整版 | [绒狐一键打包-完整版.cmd](绒狐一键打包-完整版.cmd) | 保留项目默认的图形接口和插件设置 |
+| 轻量版 | [绒狐一键打包-轻量版.cmd](绒狐一键打包-轻量版.cmd) | Windows x64，需支持 DX12 和 SM6，无 DX11 回退 |
+
+轻量版仅在打包副本中关闭路径追踪及其神经网络降噪插件，保留实时光追、Lumen、阴影、毛发密度和交互逻辑。它提高 Oodle 和 ZIP 压缩等级，保留 x64 运行库安装程序，省去 ARM64 安装程序。使用命令行时在下方命令末尾追加 `-Lite` 即可。轻量版输出目录带 `-Lite` 后缀，分享文件为 `FurDemo-Win64-Lite.zip`。
+
+需要 PowerShell 7、UE 5.8、Win64 C++ 编译工具、递归子模块和 Git LFS 原文件。首次编译插件耗时较长，后续会复用编译缓存。若 UE 安装在其他位置，可设置 `UE_ENGINE_ROOT`，或在项目根目录运行：
 
 ```powershell
 pwsh -NoProfile -File DreamSource/FX/GPUProceduralFur/PackageFurDemo.ps1 -Engine "D:/Epic Games/UE_5.8"

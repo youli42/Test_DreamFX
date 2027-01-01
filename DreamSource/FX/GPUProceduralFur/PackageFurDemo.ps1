@@ -1,5 +1,5 @@
 #requires -Version 7.0
-param([string]$Engine = $env:UE_ENGINE_ROOT)
+param([string]$Engine = $env:UE_ENGINE_ROOT, [switch]$Lite)
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false # robocopy 0..7 都是成功
 $root = (Resolve-Path "$PSScriptRoot/../../..").Path
@@ -8,6 +8,7 @@ $work = Join-Path $base 'Project'
 $project = Join-Path $work 'Test_DreamFX.uproject'
 $map = '/Game/GPUProceduralFur/Maps/L_GPUProceduralFurDemo'
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
+if ($Lite) { $stamp += '-Lite' }
 $out = Join-Path $base "Output/$stamp"
 
 # 仅镜像固定的临时输入目录，保留 UE 编译缓存。插件根目录可以是联接点。
@@ -52,6 +53,26 @@ function Invoke-FurPackaging {
 bUseZenStore=False
 "@
 
+    if ($Lite) {
+        # 仅调整打包副本。保留实时光追、Lumen、虚拟阴影和 Niagara。
+        Write-Host 'Lite: DX12 / SM6, no path tracer or neural denoiser'
+        $descriptor = Get-Content $project -Raw | ConvertFrom-Json
+        $descriptor.Plugins = @($descriptor.Plugins | Where-Object Name -ne 'NNEDenoiser')
+        $descriptor.Plugins += @{ Name = 'NNEDenoiser'; Enabled = $false }
+        $descriptor | ConvertTo-Json -Depth 32 | Set-Content $project
+        Add-Content $ini @"
+
+[/Script/Engine.RendererSettings]
+r.PathTracing=False
+
+[/Script/WindowsTargetPlatform.WindowsTargetSettings]
+!D3D11TargetedShaderFormats=ClearArray
+!D3D12TargetedShaderFormats=ClearArray
++D3D12TargetedShaderFormats=PCD3D_SM6
+"@
+        Add-Content "$work/Config/DefaultGame.ini" 'PackageCompressionLevel_TestShipping=7'
+    }
+
     Write-Host '[2/5] Build editor modules'
     & "$batch/Build.bat" Test_DreamFXEditor Win64 Development "-Project=$project" -WaitMutex -NoHotReloadFromIDE
     if ($LASTEXITCODE) { throw "Editor build failed ($LASTEXITCODE)" }
@@ -67,7 +88,7 @@ bUseZenStore=False
     }
 
     Write-Host '[4/5] Build Win64 Shipping and cook to disk'
-    & "$batch/RunUAT.bat" BuildCookRun "-project=$project" -noP4 -platform=Win64 -clientconfig=Shipping -build -cook "-map=$map" `
+    & "$batch/RunUAT.bat" BuildCookRun "-project=$project" -noP4 -platform=Win64 -clientconfig=Shipping -build -skipbuildeditor -cook "-map=$map" `
         '-AdditionalCookerOptions=-SkipZenStore -ddc=InstalledNoZenLocalFallback' -stage -pak -iostore -prereqs `
         -archive "-archivedirectory=$out" -nodebuginfo -unattended -utf8output
     if ($LASTEXITCODE) { throw "BuildCookRun failed ($LASTEXITCODE)" }
@@ -81,8 +102,19 @@ bUseZenStore=False
     }
     Rename-Item "$out/Windows/Test_DreamFX.exe" FurDemo.exe
     Rename-Item "$out/Windows" FurDemo
-    $zip = "$out/FurDemo-Win64.zip"
-    [IO.Compression.ZipFile]::CreateFromDirectory("$out/FurDemo", $zip, 'Fastest', $true)
+    if ($Lite) {
+        # 仅交付 x64，保留对应的 VC++ 安装程序。
+        $arm = "$out/FurDemo/Engine/Extras/Redist/en-us/vc_redist.arm64.exe"
+        if (Test-Path -LiteralPath $arm) { Remove-Item -LiteralPath $arm }
+        $zip = "$out/FurDemo-Win64-Lite.zip"
+        $level = 'Optimal'
+    } else {
+        $zip = "$out/FurDemo-Win64.zip"
+        $level = 'Fastest'
+    }
+    [IO.Compression.ZipFile]::CreateFromDirectory("$out/FurDemo", $zip, $level, $true)
+    $bytes = (Get-ChildItem "$out/FurDemo" -Recurse -File | Measure-Object Length -Sum).Sum
+    Write-Host ('Installed {0:N1} MB, ZIP {1:N1} MB' -f ($bytes / 1e6), ((Get-Item $zip).Length / 1e6))
     Write-Host "EXE  $out/FurDemo/FurDemo.exe"
     Write-Host "ZIP  $zip"
 }
