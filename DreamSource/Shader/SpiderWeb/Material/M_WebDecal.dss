@@ -1,0 +1,76 @@
+// UV0 is the decal box cross section. All distances below are fractions of its half-width.
+#pragma material(Domain = DeferredDecal, BlendMode = Translucent, ShadingModel = Unlit)
+
+/// @group Shape   @sort 10   @slider 6 32   @desc Number of radial threads
+uniform float Spokes = 16.0;
+/// @group Shape   @sort 20   @slider 3 14   @desc Number of connecting arcs per sector
+uniform float Rings = 7.0;
+/// @group Shape   @sort 30   @slider 0.4 3   @desc Strand thickness multiplier
+uniform float Thickness = 1.0;
+/// @group Shape   @sort 40   @slider 0 0.15   @desc Inward bow between spokes
+uniform float Sag = 0.084;
+
+/// @group Light   @sort 10   @desc Linear RGB of the resting silk, alpha controls intensity
+uniform float4 Silk = float4(0.11, 0.78, 1.0, 2.4);
+/// @group Light   @sort 20   @desc Linear RGB of the impact and anchors, alpha controls intensity
+uniform float4 Spark = float4(1.0, 0.47, 0.075, 5.0);
+
+/// @group Motion   @sort 10   @slider -10 600   @desc Game time in seconds at impact, negative for a finished web
+uniform float StartTime = -10.0;
+/// @group Motion   @sort 20   @slider 0.1 3   @desc Seconds from impact to the last connecting arc
+uniform float Duration = 0.36;
+
+/// @custom
+float3 Weave(float2 uv, float t, float rays, float rows, float width, float bow, float3 cold, float3 hot)
+{
+    float2 p = uv * 2.0 - 1.0;
+    float r = length(p);
+    float a = atan2(p.y, p.x + 0.00001);
+    float n = clamp(round(rays), 6.0, 32.0);
+    float count = clamp(round(rows), 3.0, 14.0);
+    float px = max(0.0005, 0.5 * length(float2(length(ddx(p)), length(ddy(p)))));
+    float w = clamp(width, 0.4, 3.0);
+
+    // Periodic warp keeps the two sides of atan2's cut stitched together.
+    float theta = a + 0.037*sin(3.0*a + 0.4) + 0.017*sin(5.0*a - 1.2) + 0.027*r;
+    float sector = theta * n / 6.2831853;
+    float nearest = floor(sector + 0.5);
+    float f = abs(sector - nearest) * 2.0;
+    float id = nearest * 6.2831853 / n;
+    float reach = max(0.898, 0.924 + 0.038*cos(id*7.0) + 0.024*sin(id*3.0));
+    float d = r * sin(f * 3.14159265 / n);
+    float arcR = r * (1.0 + bow*f*(2.0-f) + 0.022*sin(3.0*a+1.5) + 0.016*cos(7.0*a));
+    float row = pow(max(arcR / 0.85, 0.0001), 0.82) * count;
+    float band = round(row);
+    float dr = (row-band) * max(arcR,0.01) / max(0.82*row,0.01);
+
+    // First the spokes shoot out, then each arc zips inward from both ends.
+    float progress = saturate(t);
+    float head = (1.0 - pow(1.0-saturate(progress / (0.60+0.06*cos(id*5.0))), 2.0)) * reach;
+    float unwound = 1.0 - smoothstep(head-0.018, head+0.004, r);
+    float join = smoothstep(-0.065,0.035,progress - 0.06 - 0.67*band/count - 0.21*f);
+    join *= step(0.5, band) * step(band, count+0.1);
+    float spoke = (1.0-smoothstep(-px, px, d - w*(0.0065-0.003*r))) * unwound;
+    float arc = (1.0-smoothstep(-px, px, abs(dr) - w*0.0036)) * join;
+    float border = step(count-0.1,band);
+    float twin = (1.0-smoothstep(-px,px,abs(dr+0.023)-0.002*w))*border*join;
+    float wire = max(spoke, max(arc, 0.65*twin));
+    float node = (1.0-smoothstep(0.007,0.011+px,length(float2(d,dr))))*join;
+    float halo = max(exp2(-d*63.0)*unwound, exp2(-abs(dr)*76.0)*join);
+    float front = exp2(-abs(r-head)*40.0) * (1.0-smoothstep(0.52,0.76,progress));
+    float flare = exp2(-abs(arcR-progress*1.22)*15.0);
+    float tip = 1.0-smoothstep(0.011,0.016+px,abs(r-head)*0.58+d);
+    float center = exp2(-r*26.0) * (0.55 + 2.6*exp2(-progress*8.0));
+    float veil = (1.0-smoothstep(0.82,0.85,arcR)) * join * (0.02+0.03*f);
+    float3 light = cold * (wire*(0.78+flare*1.6) + node*0.55 + halo*0.16 + veil);
+    light += hot * (tip + center + front*spoke + 0.48*node*border);
+    return light * smoothstep(0.0,0.02,t) * (1.0-smoothstep(0.98,1.0,r));
+}
+
+export void M_WebDecal(inout material m)
+{
+    float t = StartTime < 0.0 ? 1.0 : (UE.Time() - StartTime) / max(Duration, 0.01);
+    m.EmissiveColor = Weave(UE.TexCoord(Index = 0), t, Spokes, Rings, Thickness, Sag,
+                            Silk.rgb * Silk.a, Spark.rgb * Spark.a);
+    m.Opacity = 1.0;
+}

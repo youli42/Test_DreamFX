@@ -74,6 +74,8 @@ ue-mcp.local.yml
 !/DreamSource/Shader/**/*.ds*
 !/DreamSource/UI/**/*.dui
 !/DreamSource/UI/GPUProceduralFur/widgets.json
+!/DreamSource/UI/SpiderWeb/widgets.json
+/Content/SpiderWeb/UI/WBP_WebGuide.uasset
 !/DreamSource/Shader/.dreampass/**
 !/DreamSource/FX/**/*
 # 生成的模块索引（dfx.ps1 index 可随时重建）
@@ -157,3 +159,12 @@ Session.vim
 
 # GPUProceduralFur 的材质、Niagara 系统和程序化条带网格均可重建
 /Content/GPUProceduralFur/**/*.uasset
+
+# SpiderWeb 的程序化贴花和测试台由 DreamShader 生成
+/Content/SpiderWeb/Material/M_WebDecal.uasset
+/Content/SpiderWeb/Material/M_WebFusion.uasset
+/Content/SpiderWeb/Material/M_WebStage.uasset
+/Content/SpiderWeb/Material/MI_WebGallery.uasset
+!/DreamSource/Shader/SpiderWeb/README.md
+!/DreamSource/Shader/SpiderWeb/preview.ps1
+!/DreamSource/Shader/SpiderWeb/create_map.py

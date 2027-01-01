@@ -6,6 +6,12 @@ UE 5.8 特效实验工程，使用 DreamFX 编写 Niagara 粒子系统，使用 
 
 在内容浏览器中搜索地图名即可打开对应演示。
 
+### SpiderWeb 程序化蛛网
+
+打开 [L_SpiderWebDemo](Content/SpiderWeb/Maps/L_SpiderWebDemo.umap)，可直接查看平地、斜坡、楼梯、立墙、半球和直角转角上的蛛网。
+点击播放后按 1–6 切换测试台，按 C 清空，按住左键拖动可连续铺网，按 V 切换单网和融合模式。
+首次构建及完整操作见 [蛛网示例说明](DreamSource/Shader/SpiderWeb/README.md)。
+
 ### Boids 群体模拟
 
 单群或多群粒子通过分离、对齐和聚合形成集群运动。

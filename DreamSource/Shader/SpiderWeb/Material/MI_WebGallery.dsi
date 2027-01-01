@@ -1,0 +1,5 @@
+// A settled pair visible in the level viewport before Play.
+#pragma instance(Parent = "M_WebFusion")
+
+uniform float4 Hit0 = float4(-28.0, -118.0, -10.0, 1.0);
+uniform float4 Hit1 = float4(28.0, 118.0, -10.0, 1.0);

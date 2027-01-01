@@ -1,0 +1,96 @@
+class /Game/SpiderWeb/UI/WBP_WebGuide
+
+style TopLeft {
+    AnchorData.AnchorMin = (0, 1)
+    AnchorData.AnchorMax = (0, 1)
+    AnchorData.Pivot = (0, 1)
+    bRaycastTarget = false
+}
+style Line : TopLeft {
+    Font = /DreamGUI/DefaultFont_DistanceField
+    FontSize = 16
+    Color = #E4F1FF
+    HAlign = Left
+    AnchorData.SizeDelta = (245, 24)
+}
+style Heading : Line {
+    FontSize = 16
+    Color = #64E4FA
+}
+
+Widget Root {
+    AnchorData.AnchorMin = (0, 0)
+    AnchorData.AnchorMax = (1, 1)
+    AnchorData.SizeDelta = (0, 0)
+    RectBlock Guide : TopLeft {
+        AnchorData.AnchoredPosition = (20, -20)
+        AnchorData.SizeDelta = (274, 342)
+        BodyColor = #07162AE6
+        CornerRadiusUnitMode = Value
+        CornerRadius = (14, 14, 14, 14)
+        bEnableBorder = true
+        BorderWidthUnitMode = Value
+        BorderWidth = 1
+        BorderColor = #74E9FF55
+        Text Row0 : Line {
+            AnchorData.AnchoredPosition = (17, -12)
+            FontSize = 21
+            Text = "蛛网试验场"
+        }
+        Text Mode : Line {
+            AnchorData.AnchoredPosition = (17, -41)
+            Color = #FFC870
+            Text = "融合模式    ·    正常速度"
+        }
+        Text Row2 : Heading {
+            AnchorData.AnchoredPosition = (17, -76)
+            FontSize = 16
+            Text = "铺网操作"
+        }
+        Text Row3 : Line {
+            AnchorData.AnchoredPosition = (17, -100)
+            FontSize = 16
+            Text = "左键发射或拖动连发"
+        }
+        Text Row4 : Line {
+            AnchorData.AnchoredPosition = (17, -124)
+            FontSize = 16
+            Text = "C 清空     R 重播     V 切换模式"
+        }
+        Text Row5 : Line {
+            AnchorData.AnchoredPosition = (17, -148)
+            FontSize = 16
+            Text = "空格切换速度     H 隐藏或显示"
+        }
+        Text Row6 : Heading {
+            AnchorData.AnchoredPosition = (17, -180)
+            FontSize = 16
+            Text = "移动视角"
+        }
+        Text Row7 : Line {
+            AnchorData.AnchoredPosition = (17, -204)
+            FontSize = 16
+            Text = "WASD 移动     Q 下降     E 上升"
+        }
+        Text Row8 : Line {
+            AnchorData.AnchoredPosition = (17, -228)
+            FontSize = 16
+            Text = "右键转向     滚轮推拉     Shift 加速"
+        }
+        Text Row9 : Heading {
+            AnchorData.AnchoredPosition = (17, -258)
+            FontSize = 16
+            Text = "测试区域     0 返回全景"
+        }
+        Text Row10 : Line {
+            AnchorData.AnchoredPosition = (17, -282)
+            FontSize = 16
+            Text = "1 平地          2 斜坡          3 楼梯"
+        }
+        Text Row11 : Line {
+            AnchorData.AnchoredPosition = (17, -304)
+            FontSize = 16
+            Text = "4 立墙          5 半球          6 墙角"
+        }
+    }
+}

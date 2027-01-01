@@ -1,0 +1,138 @@
+// One projector per continuous surface. UV0 spans the full board, not one impact.
+#pragma material(Domain = DeferredDecal, BlendMode = Translucent, ShadingModel = Unlit)
+
+/// @group Shape   @sort 10   @slider 60 350   @desc Nominal radius in surface centimetres
+uniform float Radius = 202.0;
+/// @group Shape   @sort 20   @slider 0.01 0.7   @desc Smooth union width as a fraction of radius
+uniform float BlendWidth = 0.46;
+/// @group Shape   @sort 30   @slider 6 24   @desc Number of spokes per hub
+uniform float Spokes = 14.0;
+/// @group Shape   @sort 40   @slider 3 10   @desc Ring count
+uniform float Rings = 6.0;
+/// @group Shape   @sort 50   @slider 0.4 3   @desc Strand thickness multiplier
+uniform float Thickness = 1.0;
+/// @group Shape   @sort 60   @slider 0 0.14   @desc Inward bow of arcs
+uniform float Sag = 0.078;
+
+/// @group Light   @sort 10   @desc Linear RGB of silk, alpha scales intensity
+uniform float4 Silk = float4(0.095, 0.78, 1.0, 2.4);
+/// @group Light   @sort 20   @desc Linear RGB of the anchors, alpha scales intensity
+uniform float4 Spark = float4(1.0, 0.46, 0.072, 4.8);
+
+/// @group Surface   @sort 10   @desc Half extents along decal UV in surface centimetres
+uniform float4 HalfSize = float4(450,360,0,0);
+
+/// @group Hits   @sort 10   @desc UV plane offset in cm (XY), start seconds (Z), inverse duration or zero to disable (W)
+uniform float4 Hit0 = float4(0,0,-10,1);
+/// @group Hits   @sort 20   @desc UV plane offset in cm (XY), start seconds (Z), inverse duration or zero to disable (W)
+uniform float4 Hit1 = float4(0,0,0,0);
+/// @group Hits   @sort 30   @desc UV plane offset in cm (XY), start seconds (Z), inverse duration or zero to disable (W)
+uniform float4 Hit2 = float4(0,0,0,0);
+/// @group Hits   @sort 40   @desc UV plane offset in cm (XY), start seconds (Z), inverse duration or zero to disable (W)
+uniform float4 Hit3 = float4(0,0,0,0);
+/// @group Hits   @sort 50   @desc UV plane offset in cm (XY), start seconds (Z), inverse duration or zero to disable (W)
+uniform float4 Hit4 = float4(0,0,0,0);
+/// @group Hits   @sort 60   @desc UV plane offset in cm (XY), start seconds (Z), inverse duration or zero to disable (W)
+uniform float4 Hit5 = float4(0,0,0,0);
+/// @group Hits   @sort 70   @desc UV plane offset in cm (XY), start seconds (Z), inverse duration or zero to disable (W)
+uniform float4 Hit6 = float4(0,0,0,0);
+/// @group Hits   @sort 80   @desc UV plane offset in cm (XY), start seconds (Z), inverse duration or zero to disable (W)
+uniform float4 Hit7 = float4(0,0,0,0);
+
+/// @custom
+float3 Fusion(float2 plane, float clockSec, float radiusCm, float blend, float rays, float rows, float width, float bow,
+              float3 cold, float3 hot, float4 h0, float4 h1, float4 h2, float4 h3, float4 h4, float4 h5, float4 h6, float4 h7)
+{
+    float4 hits[8] = {h0,h1,h2,h3,h4,h5,h6,h7};
+    float invR = rcp(max(radiusCm,1.0));
+    float n = clamp(round(rays),6.0,24.0);
+    float count = clamp(round(rows),3.0,10.0);
+    float k = clamp(blend,0.01,0.7);
+    float w = clamp(width,0.4,3.0);
+    // Silhouettes can jump metres in one pixel. Never widen a strand that far.
+    float px = clamp(0.5*invR*length(float2(length(ddx(plane)),length(ddy(plane)))),0.0005,0.014);
+    float field = 10.0;
+    float nearest = 10.0, second = 10.0, ownArc = 10.0;
+    float spokeD = 10.0, anchor = 0.0, shooting = 0.0, arm = 0.0;
+    float inner = 0.0, reveal = 0.0, pulse = 0.0;
+
+    [loop] for (int i=0; i<8; ++i)
+    {
+        float4 hit = hits[i];
+        float t = saturate((clockSec-hit.z)*hit.w);
+        if (t <= 0.0) continue;
+        float2 p = (plane-hit.xy)*invR;
+        float r = length(p);
+        if (r > 1.65) continue;
+
+        // Each new hub displaces the previous contours progressively. The same
+        // smooth minimum generates both inner arcs and the unbroken outer hem.
+        float a = atan2(p.y,p.x+0.00001);
+        float theta = a+0.035*sin(3.0*a+0.4)+0.019*sin(5.0*a-1.2)+0.026*r;
+        float sector = theta*n/6.2831853;
+        float f = 2.0*abs(sector-round(sector));
+        float scallop = r*(1.0 + bow*f*(2.0-f) + 0.017*sin(3.0*a+1.5));
+        float bias = 1.6*pow(1.0-saturate(t/0.32), 2.0);
+        float dist = scallop + bias;
+        float h = max(0.0, k-abs(field-dist))/k;
+        field = min(field,dist) - 0.25*k*h*h;
+
+        float gate = smoothstep(-0.04,0.04,t-0.27-0.58*min(scallop,0.85)-0.17*f);
+        gate *= 1.0-smoothstep(0.92,1.11,scallop);
+        reveal = max(reveal,gate);
+        // A finished hub must not light up another web at its old wavefront.
+        pulse = max(pulse,exp2(-abs(scallop-(t-0.2)*1.4)*16.0)*(1.0-smoothstep(0.85,1.0,t)));
+        inner = max(inner,exp2(-r*31.0)*(0.52+2.35*exp2(-t*10.0)));
+
+        // Stop each radial strand at the shared seam. Keep only the closest
+        // two hubs to form that thread, even at a three-way junction.
+        float metric = r+bias;
+        second = min(second,max(nearest,metric));
+        if (metric < nearest)
+        {
+            nearest = metric;
+            ownArc = dist;
+            float id = round(sector)*6.2831853/n;
+            float reach = 0.94+0.026*cos(id*5.0)+0.016*sin(id*3.0);
+            float head = reach*(1.0-pow(1.0-saturate(t/0.62),2.0));
+            float d = r*sin(f*3.14159265/n);
+            spokeD = d;
+            arm = 1.0-smoothstep(head-0.016,head+0.005,r);
+            anchor = 1.0-smoothstep(0.014,0.022+px,abs(r-head)*0.62+d);
+            shooting = exp2(-abs(r-head)*40.0)*(1.0-smoothstep(0.46,0.72,t));
+        }
+    }
+    if (nearest > 2.0) return 0.0;
+    // Inside, meet the neighbour's arcs at the bisector without pinching off
+    // small loops at saddle points. Reserve the rounded union for the rim.
+    float seam = 0.5*abs(second-nearest);
+    float localArc = lerp(nearest,ownArc,smoothstep(0.0,0.18,seam));
+    field = lerp(localArc,field,smoothstep(0.65,0.99,nearest));
+    float row = pow(max(field/0.85,0.0001),0.86)*count;
+    float band = clamp(round(row),1.0,count);
+    float dr = field - 0.85*pow(band/count,1.0/0.86);
+    float border = step(count-0.1,band);
+    float edge = 1.0-smoothstep(0.85,0.86+px,field);
+    float contact = edge*reveal;
+    float spoke = (1.0-smoothstep(-px,px,spokeD-w*0.006))*arm;
+    float bridge = (1.0-smoothstep(-px,px,seam-w*0.004))*contact;
+    float arc = (1.0-smoothstep(-px,px,abs(dr)-w*0.0048))*reveal;
+    float twin = (1.0-smoothstep(-px,px,abs(dr+0.028)-w*0.0028))*border*reveal;
+    float wire = max(max(spoke,bridge),max(arc,twin*0.68));
+    float halo = max(exp2(-spokeD*57.0)*arm,exp2(-seam*65.0)*contact);
+    halo = max(halo,exp2(-abs(dr)*63.0)*reveal);
+    float node = (1.0-smoothstep(0.008,0.015+px,length(float2(min(spokeD,seam),dr))))*reveal;
+    // Only exposed strand ends keep the gold anchors. No additive accumulation.
+    anchor *= 1.0-contact;
+    float silk = max(wire*(0.82+pulse*1.3),node*1.18)+0.16*halo+0.028*contact;
+    float spark = max(max(anchor,inner),max(shooting*spoke,0.42*node*border));
+    return cold*silk+hot*spark;
+}
+
+export void M_WebFusion(inout material m)
+{
+    float2 plane = (UE.TexCoord(Index = 0)*2.0-1.0)*HalfSize.xy;
+    m.EmissiveColor = Fusion(plane, UE.Time(), Radius, BlendWidth, Spokes, Rings, Thickness, Sag,
+        Silk.rgb*Silk.a, Spark.rgb*Spark.a, Hit0,Hit1,Hit2,Hit3,Hit4,Hit5,Hit6,Hit7);
+    m.Opacity = 1.0;
+}
